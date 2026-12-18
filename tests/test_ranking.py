@@ -89,3 +89,33 @@ def test_no_conflict_when_one_sentence_mentions_both_values():
             doc("https://two.com", "Fair", "The Eiffel Tower was built for the World's Fair of 1889 in Paris.")]
     ranked = rank(q, docs, Config())
     assert find_conflict(q, ranked, ranked[:1]) == []
+
+
+# --- quantities need the right kind of unit (Jim's "mass of the sun in kilograms?") ---
+from pegasus.nlp.units import number_with_unit, split_unit, unit_family
+from tests.fakes import make_bot
+from pegasus.answer.composer import ResponseKind as RK
+
+
+def test_unit_helpers():
+    assert unit_family("kilograms") == "mass" and unit_family("km") == "length"
+    assert split_unit("mass of the sun in kilograms") == ("mass of the sun", "mass", "kilograms")
+    assert number_with_unit("The Moon has a mass of about 7.342×1022 kg.", "mass") == "7.342×1022 kg"
+    assert number_with_unit("makes up about 99.86% of the mass", "mass") == ""
+    assert number_with_unit("a population of about 68.4 million", "population") == "68.4 million"
+
+
+def test_percentage_is_not_a_mass():
+    r = make_bot().handle("mass of the sun in kilograms?")
+    assert r.kind == RK.UNKNOWN
+    assert "99.86%" not in r.text and "kilograms" in r.text
+
+
+def test_mass_with_kg_is_an_answer():
+    r = make_bot().handle("what is the mass of the Moon in kg?")
+    assert r.kind == RK.ANSWER and "7.342×1022 kg" in r.text
+
+
+def test_length_question_needs_a_length():
+    r = make_bot().handle("how far is the Moon from Earth?")
+    assert r.kind == RK.ANSWER and "384,400 km" in r.text

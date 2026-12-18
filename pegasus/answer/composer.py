@@ -119,7 +119,14 @@ def compose_answer(question: ParsedQuestion, ranked: list[Candidate], config: Co
                    persona: Persona) -> Response:
     """Turn ranked candidates into a :class:`Response`."""
     if not ranked or ranked[0].score < config.min_answer_score:
-        response = Response(persona.say("unknown"), ResponseKind.UNKNOWN,
+        key, values = "unknown", {}
+        if question.unit_family:
+            nouns = {"length": "distance or length", "mass": "mass", "population": "population",
+                     "money": "amount", "temperature": "temperature", "speed": "speed", "area": "area"}
+            what = f"in {question.unit}" if question.unit else \
+                f"for the {nouns.get(question.unit_family, question.unit_family)}"
+            key, values = "unknown_unit", {"what": what}
+        response = Response(persona.say(key, **values), ResponseKind.UNKNOWN,
                             confidence=ranked[0].score if ranked else 0.0)
         # Point to the closest sources so the user can look for themselves.
         seen: set[str] = set()

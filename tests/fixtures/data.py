@@ -80,6 +80,16 @@ ARTICLES: dict[str, tuple[list[str], bool]] = {
         "can escape it. The boundary of no escape is called the event horizon.",
         "Black holes form when very massive stars collapse at the end of their life cycle.",
     ], False),
+    "Sun": ([
+        "The Sun is the star at the centre of the Solar System. The Sun is a G-type main-sequence star "
+        "that makes up about 99.86% of the mass of the Solar System.",
+        "The Sun has a diameter of about 1.39 million kilometres, or 109 times that of Earth.",
+    ], False),
+    "Moon": ([
+        "The Moon is Earth's only natural satellite. It orbits at an average distance of 384,400 km "
+        "(238,900 mi), about 30 times the diameter of Earth.",
+        "The Moon has a mass of about 7.342×1022 kg, about 1.2% of the mass of Earth.",
+    ], False),
     "Mars": ([
         "Mars is the fourth planet from the Sun. It is a terrestrial planet with a thin atmosphere.",
         "Mars has two small natural satellites, Phobos and Deimos, which are thought to be captured asteroids.",

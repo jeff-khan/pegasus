@@ -139,6 +139,24 @@ Goal: from "When was the Eiffel Tower built?" get *type* WHEN, *expected answer*
    "de" inside, e.g. "Bank of England"); if there are none (user typed in lower case), the owner
    of an attribute, else the subject without "the/a/an".
 
+## 6b. Units of measurement (`nlp/units.py`)
+
+Quantity questions need a number *of the right kind*. Units are grouped into families (mass,
+length, area, temperature, speed, time, population, money, volume, energy), each with a regular
+expression of unit words ("kg|kilograms?|tonnes?|..."). The family comes from:
+
+1. a unit at the end of the question, which is also removed from the text:
+   "mass of the sun **in kilograms**" → family `mass`, unit "kilograms";
+2. otherwise the attribute or adjective: mass/heavy → mass, tall/far/distance → length,
+   population → population, price/cost → money...
+
+`number_with_unit(sentence, family)` looks for a number (including "1.989 × 10^30" and
+Wikipedia's flattened "7.342×1022") followed by a unit of that family. Populations and money may
+also be bare numbers like "68.4 million". In ranking, such a sentence scores 1.0 for answer type;
+a sentence with only some other number ("99.86% of the mass") scores 0.15 and is multiplied by
+0.45, which pushes it under the answer threshold. If nothing has the right unit, PEGASUS says his
+sources don't give the exact figure, instead of showing a related sentence.
+
 ## 7. Reference resolution (`context/resolver.py`)
 
 The session keeps a list of **mentions** (things talked about), newest last, each with a
@@ -213,7 +231,7 @@ Weighted sum (weights in `WEIGHTS` / `VALUE_WEIGHTS`; value questions weight *ty
   shares no words with the question
 * **relevance gate**: the question's key words (without question words and vague verbs such as
   "work" or "happen") must mostly appear, directly or as a related word, in the sentence or its
-  page title. At least 60% are required (rounded up, so both words of a two-word question).
+  page title. At least 75% are required (rounded up: all of them for questions with up to three key words).
   Sentences that fail are multiplied by 0.35. This stops "How do you feel being born?" matching a
   song called "Make You Feel My Love" just because it contains "feel".
 * for date and number questions with a predicate ("how **far**", "when was it **built**"), a

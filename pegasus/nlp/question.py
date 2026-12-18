@@ -17,6 +17,7 @@ from dataclasses import dataclass, field
 from enum import Enum
 
 from pegasus.nlp.text import STOPWORDS, content_terms, normalize, words
+from pegasus.nlp.units import ATTRIBUTE_FAMILIES, split_unit
 
 
 class QType(Enum):
@@ -57,6 +58,8 @@ class ParsedQuestion:
     predicate: str = ""            # verb or attribute, e.g. "built", "capital"
     attribute: str = ""            # for "the X of Y" questions: X
     keywords: list[str] = field(default_factory=list)
+    unit_family: str | None = None # e.g. "mass" for "...in kilograms?" or "how heavy..."
+    unit: str = ""                 # the unit word the user asked for, e.g. "kilograms"
 
     @property
     def search_query(self) -> str:
@@ -199,8 +202,8 @@ def _split_attribute(subject: str) -> tuple[str, str]:
 def _choose_entity(subject: str, owner: str, text: str) -> str:
     spans = proper_noun_spans(text)
     if spans:
-        # Prefer the longest capitalised span (most specific name).
-        return max(spans, key=len)
+        # The first name is usually the subject: "how far is the Moon from Earth" -> "Moon".
+        return spans[0]
     if owner:
         return strip_determiners(owner)
     return strip_determiners(subject)
@@ -248,6 +251,8 @@ _DEFAULT_ANSWER = {
 def parse_question(raw: str) -> ParsedQuestion:
     """Parse a question (or topic request) into a :class:`ParsedQuestion`."""
     text = clean_question(raw)
+    # "mass of the Sun in kilograms" -> "mass of the Sun", unit family "mass".
+    text, family, unit_word = split_unit(text)
     qtype = QType.TOPIC
     rest = text
     for pattern, kind in _PATTERNS:
@@ -325,6 +330,8 @@ def parse_question(raw: str) -> ParsedQuestion:
         if not subject.lower().startswith(("the ", "a ", "an ")):
             answer = AnswerType.DEFINITION       # "who is Ada Lovelace"
 
+    if family and answer not in (AnswerType.NUMBER,):
+        answer = AnswerType.NUMBER
     entity = _choose_entity(subject, owner, rest)
     return ParsedQuestion(
         text=text,
@@ -335,4 +342,7 @@ def parse_question(raw: str) -> ParsedQuestion:
         predicate=predicate,
         attribute=strip_determiners(attribute.lower()) if attribute else "",
         keywords=content_terms(text),
+        unit_family=family or ATTRIBUTE_FAMILIES.get(strip_determiners(attribute.lower()) if attribute else "")
+        or ATTRIBUTE_FAMILIES.get(predicate),
+        unit=unit_word,
     )

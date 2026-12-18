@@ -108,6 +108,10 @@ TEMPLATES: dict[str, list[str]] = {
         "I searched, but nothing I found answers that clearly enough, and I'd rather not guess.",
         "I'm not confident about that one: the sources I found don't answer it directly.",
     ],
+    "unknown_unit": [
+        "I looked, but my sources don't give the exact figure {what}, and I won't guess it.",
+        "My sources mention it, but none of them gives the exact number {what}. Here's where I looked:",
+    ],
     "no_subject": [
         "I'm not sure what you're referring to. Could you name it?",
         "Which thing do you mean? I don't have anything from earlier to connect that to.",

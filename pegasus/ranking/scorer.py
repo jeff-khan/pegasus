@@ -28,6 +28,7 @@ from dataclasses import dataclass, field
 from pegasus.config import Config
 from pegasus.nlp.question import AnswerType, ParsedQuestion
 from pegasus.nlp.text import content_terms, split_sentences, stem
+from pegasus.nlp.units import number_with_unit
 from pegasus.ranking.bm25 import BM25
 from pegasus.search.base import Document
 
@@ -108,8 +109,11 @@ class Candidate:
 # Answer-value extraction (also used for conflict detection)
 # ---------------------------------------------------------------------------
 
-def extract_value(sentence: str, answer_type: AnswerType, exclude_terms: set[str]) -> str:
+def extract_value(sentence: str, answer_type: AnswerType, exclude_terms: set[str],
+                  unit_family: str | None = None) -> str:
     """Pull out the key value a sentence offers for the answer type, if any."""
+    if answer_type == AnswerType.NUMBER and unit_family:
+        return number_with_unit(sentence, unit_family)
     if answer_type == AnswerType.DATE:
         full = FULL_DATE_RE.search(sentence)
         if full:
@@ -145,6 +149,12 @@ def _type_score(c: Candidate, q: ParsedQuestion, subject_terms: set[str]) -> flo
         if FULL_DATE_RE.search(text):
             return 1.0
         return 0.85 if YEAR_RE.search(text) else 0.0
+    if t == AnswerType.NUMBER and q.unit_family:
+        # The question asks for a quantity of a certain kind (a mass, a length...): only a number
+        # with a matching unit answers it. "99.86% of the mass" is not a mass.
+        if number_with_unit(text, q.unit_family):
+            return 1.0
+        return 0.15 if NUMBER_RE.search(re.sub(YEAR_RE, "", text)) else 0.0
     if t == AnswerType.NUMBER:
         if q.predicate == "old" and re.search(r"\b(?:born|aged?|years old)\b", text, re.IGNORECASE):
             return 1.0
@@ -239,7 +249,7 @@ def rank(question: ParsedQuestion, documents: list[Document], config: Config) ->
         related_stems.setdefault(stem(word), set()).update(stem(o) for o in others)
     key_terms = [t for t in dict.fromkeys(content_terms(question.text))
                  if t not in QUESTION_WORD_STEMS and t not in GENERIC_STEMS]
-    required = max(1, math.ceil(0.6 * len(key_terms))) if key_terms else 0
+    required = max(1, math.ceil(0.75 * len(key_terms))) if key_terms else 0
     weights = VALUE_WEIGHTS if question.answer_type in (
         AnswerType.DATE, AnswerType.NUMBER, AnswerType.PERSON, AnswerType.PLACE) else WEIGHTS
 
@@ -268,7 +278,9 @@ def rank(question: ParsedQuestion, documents: list[Document], config: Config) ->
         score += parts["trust"]
         if c.text.endswith("?"):
             score *= 0.3                      # a question is not an answer
-        if predicate_terms and not predicate and question.answer_type in (AnswerType.DATE, AnswerType.NUMBER):
+        if question.unit_family and question.answer_type == AnswerType.NUMBER and parts["type"] < 1.0:
+            score *= 0.45                     # no number with the right kind of unit: not an answer
+        elif predicate_terms and not predicate and question.answer_type in (AnswerType.DATE, AnswerType.NUMBER):
             score *= 0.6                      # "how far": a sentence with no distance word is off target
         if c.document.is_snippet:
             score *= 0.85                     # snippets are often cut off
@@ -284,7 +296,7 @@ def rank(question: ParsedQuestion, documents: list[Document], config: Config) ->
                 score *= 0.35
         c.parts = parts
         c.score = score
-        c.value = extract_value(c.text, question.answer_type, subject_terms)
+        c.value = extract_value(c.text, question.answer_type, subject_terms, question.unit_family)
 
     _add_agreement(candidates, question)
     candidates.sort(key=lambda c: c.score, reverse=True)

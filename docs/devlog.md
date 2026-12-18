@@ -92,3 +92,16 @@ got filler or offers; "what is the..." questions needed a "yes" before searching
   before anything else ("u r gd boi" → "you are good boy", "hru", "wdym", "thx", "abt", "plz"...).
   Capitalised words are never changed. "ur cool" is read as "you're cool"; "good boy/bot" counts as
   praise; "what do you mean" asks which part to explain. 190 offline tests pass.
+
+## 2026-12-18: quantity questions need the right unit
+
+Jim asked "mass of the sun in kilograms?" and got "The Sun ... makes up about 99.86% of the mass of
+the Solar System": related, but not an answer.
+
+* New `nlp/units.py` (unit families, requested unit, number-with-unit matching).
+* Question parser removes "in <unit>" and records the unit family; ranking demands a number with a
+  matching unit; a new reply says the exact figure wasn't found.
+* The first capitalised name is now the subject ("how far is the Moon from Earth" → Moon).
+* Relevance gate raised from 60% to 75% of key words ("how far is the moon from Mars" no longer
+  accepts a sentence about the Moon and Earth).
+* 194 offline tests pass.

@@ -46,6 +46,11 @@ failed), `RateLimitError` (asked to slow down), `FetchError` (one page could not
   properties `search_query` (for web search) and `topic_query` (for Wikipedia).
 * `parse_question(text)`, `clean_question`, `proper_noun_spans`, `strip_determiners`.
 
+## `pegasus/nlp/units.py`
+`UNIT_PATTERNS` (unit words by family), `ATTRIBUTE_FAMILIES` (mass → mass, tall → length...),
+`unit_family(word)`, `split_unit(question)` (removes "in kilograms"), `number_with_unit(sentence,
+family)`. `ParsedQuestion` gains `unit_family` and `unit`.
+
 ## `pegasus/context/session.py`
 * `EntityKind`, `Mention` (text, kind, turn), `Turn` (one exchange), `Clarification` (a pending
   "which one did you mean?").
