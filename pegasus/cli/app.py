@@ -189,6 +189,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--debug", action="store_true", help="show how questions are understood and ranked")
     parser.add_argument("--no-web", action="store_true", help="use Wikipedia only (no general web search)")
     parser.add_argument("--no-wikipedia", action="store_true", help="use general web search only")
+    parser.add_argument("--diagnose", action="store_true",
+                        help="check Wikipedia and each web search engine, then exit")
     parser.add_argument("--version", action="version", version=f"PEGASUS {__version__}")
     return parser
 
@@ -198,6 +200,9 @@ def main(argv: list[str] | None = None) -> int:
     config = Config()
     config.use_web = not args.no_web
     config.use_wikipedia = not args.no_wikipedia
+    if args.diagnose:
+        from pegasus.cli.diagnose import run_diagnostics
+        return run_diagnostics(config)
     # Make sure non-ASCII text (accents, symbols) prints on Windows consoles.
     for stream in (sys.stdout, sys.stderr):
         if hasattr(stream, "reconfigure"):

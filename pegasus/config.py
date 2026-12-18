@@ -14,10 +14,12 @@ class Config:
     """All settings. Create ``Config()`` for defaults, or override fields."""
 
     # --- Search -----------------------------------------------------------
-    # Engines used by the ddgs library. Google is left out on purpose: scraping
-    # it breaks its terms of service. Grokipedia is left out because its
-    # articles are AI-generated, which conflicts with PEGASUS's goals.
-    ddgs_backends: str = "duckduckgo, bing, brave, mojeek, yahoo"
+    # Engines used by the ddgs library, in order of preference. Engines that the
+    # installed ddgs version does not offer are skipped automatically.
+    # Never used: Google (scraping it breaks its terms of service), Startpage
+    # (a front end to Google results) and Grokipedia (AI-generated articles).
+    ddgs_backends: str = "duckduckgo, brave, mojeek, yahoo, bing"
+    search_timeout: float = 12.0     # seconds to wait for the web search engines
     ddgs_region: str = "us-en"
     max_web_results: int = 8
     max_wikipedia_results: int = 3

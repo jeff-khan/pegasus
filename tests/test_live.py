@@ -22,8 +22,10 @@ def test_live_wikipedia_disambiguation():
 
 
 def test_live_web_search():
-    results = WebSearchProvider(Config()).search("Eiffel Tower height", 5)
-    assert results and all(r.url.startswith("http") for r in results)
+    web = WebSearchProvider(Config())
+    results = web.search("Eiffel Tower height", 5)
+    assert results, f"no results; per-engine errors: {web.last_errors}"
+    assert all(r.url.startswith("http") for r in results)
 
 
 @pytest.mark.parametrize("question,expected", [

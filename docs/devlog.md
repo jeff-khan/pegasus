@@ -23,3 +23,20 @@
   * "How many moons does Mars have?" missed "two natural satellites": added related-word query
     expansion and a heavier answer-type weight for value questions.
   * "When was he born?" picked a sentence with the wrong year: predicate weight increased.
+
+## 2026-12-18: first live run and web search fixes
+
+* Jim's live run on Windows: 5 of 6 live tests passed. Wikipedia lookups, disambiguation and
+  three real questions (Eiffel Tower date, capital of Australia, author of Pride and Prejudice)
+  worked. General web search returned no results.
+* Cause found so far: ddgs 9.16.1 has disabled its Bing engine (warning in the log). The other
+  engines returned nothing on Jim's network; the exact reason was hidden because ddgs turns
+  "every engine came back empty or too slowly" into a plain "No results found".
+* Changes:
+  * `search/web.py`: only request engines that the installed ddgs offers; never Google,
+    Startpage or Grokipedia; retry engine by engine when the combined search is empty; keep each
+    engine's error in `last_errors`; treat "all engines empty" as an error.
+  * `config.py`: new `search_timeout` (12 s) for the engines; Bing moved to the end of the list.
+  * New `python -m pegasus --diagnose` (`cli/diagnose.py`) that tests Wikipedia and each engine
+    separately and prints timings and errors.
+  * Live web-search test now prints per-engine errors when it fails.

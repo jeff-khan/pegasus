@@ -44,3 +44,22 @@ def test_main_version(capsys):
     except SystemExit as exit_:
         assert exit_.code == 0
     assert "PEGASUS" in capsys.readouterr().out
+
+
+def test_diagnose_reports_each_engine(monkeypatch):
+    from pegasus.cli import diagnose
+    from pegasus.search.base import SearchResult
+
+    monkeypatch.setattr(diagnose.WikipediaProvider, "search",
+                        lambda self, q, n: [SearchResult("Eiffel Tower", "https://en.wikipedia.org/wiki/Eiffel_Tower")])
+
+    def fake_run(self, client, query, max_results, backend):
+        return [SearchResult("x", "https://x.com")] if backend == "mojeek" else []
+    monkeypatch.setattr(diagnose.WebSearchProvider, "_run", fake_run)
+    monkeypatch.setattr(diagnose, "installed_backends", lambda: {"duckduckgo", "mojeek"})
+    monkeypatch.setattr("pegasus.search.web.installed_backends", lambda: {"duckduckgo", "mojeek"})
+    out = io.StringIO()
+    code = diagnose.run_diagnostics(out=out)
+    text = out.getvalue()
+    assert code == 0
+    assert "[OK] Wikipedia" in text and "[OK] mojeek" in text and "[!!] duckduckgo: no results" in text

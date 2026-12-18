@@ -94,6 +94,7 @@ Options:
 | `--no-color` | plain text output |
 | `--no-web` | Wikipedia only (skip general web search) |
 | `--no-wikipedia` | general web search only |
+| `--diagnose` | check Wikipedia and each web search engine from your computer, then exit |
 | `--version` | print the version |
 
 ### Commands inside the chat

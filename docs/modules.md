@@ -75,9 +75,16 @@ disambiguation flag, following redirects) and `lookup(topic) -> WikiLookup`
 everything after "See also"/"References".
 
 ## `pegasus/search/web.py`
-`WebSearchProvider.search`: calls `ddgs.DDGS().text(...)` with the configured engines and maps its
-errors (rate limit, timeout, "no results", connection problems) to PEGASUS errors. The client
-factory can be replaced in tests.
+`WebSearchProvider.search`: calls `ddgs.DDGS().text(...)`, first with all usable engines together,
+then one engine at a time if that returned nothing. `backends` lists the configured engines that
+the installed ddgs offers (never Google, Startpage or Grokipedia). `_run` makes one call and maps
+ddgs errors (rate limit, timeout, connection problems) to PEGASUS errors. `last_errors` records why
+each engine failed. `installed_backends()` reads ddgs's engine registry. The client factory can be
+replaced in tests.
+
+## `pegasus/cli/diagnose.py`
+`run_diagnostics()`: behind `python -m pegasus --diagnose`. Prints Python and ddgs versions, then
+tests Wikipedia and each web engine separately, with timings and the errors ddgs logs internally.
 
 ## `pegasus/search/fetcher.py`
 `PageFetcher.fetch(url)`: skip rules (`should_skip`), robots.txt check (`allowed_by_robots`),

@@ -137,25 +137,60 @@ def test_paragraphs_from_extract_drops_headings_and_back_matter():
 
 
 # -------------------------------------------------------------------- web --
+ENGINES = {"duckduckgo", "brave", "mojeek", "yahoo", "google", "grokipedia"}
+
+
 class FakeDDGS:
-    def __init__(self, result=None, error=None):
-        self.result, self.error = result, error
-        self.kwargs = None
+    """Answers per backend string: a list of results, or an exception to raise."""
+
+    def __init__(self, answers):
+        self.answers = answers
+        self.calls = []
 
     def text(self, query, **kwargs):
-        self.kwargs = kwargs
-        if self.error:
-            raise self.error
-        return self.result
+        backend = kwargs["backend"]
+        self.calls.append(backend)
+        answer = self.answers.get(backend, self.answers.get("*", []))
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+
+
+def provider(answers, available=ENGINES, **config):
+    fake = FakeDDGS(answers)
+    return WebSearchProvider(Config(**config), client_factory=lambda c: fake, available=available), fake
 
 
 def test_web_search_maps_results_and_skips_bad_urls():
-    fake = FakeDDGS([{"title": "A", "href": "https://a.com", "body": "Alpha"},
-                     {"title": "B", "href": "javascript:void(0)", "body": "bad"}])
-    provider = WebSearchProvider(Config(), client_factory=lambda c: fake)
-    results = provider.search("q", 5)
+    web, fake = provider({"*": [{"title": "A", "href": "https://a.com", "body": "Alpha"},
+                                {"title": "B", "href": "javascript:void(0)", "body": "bad"}]})
+    results = web.search("q", 5)
     assert [(r.title, r.url, r.snippet) for r in results] == [("A", "https://a.com", "Alpha")]
-    assert "google" not in fake.kwargs["backend"]          # Google is never scraped
+    assert fake.calls == ["duckduckgo, brave, mojeek, yahoo"]
+
+
+def test_web_search_skips_uninstalled_and_forbidden_engines():
+    web, _ = provider({}, available={"duckduckgo", "yahoo", "google"},
+                      ddgs_backends="bing, duckduckgo, google, startpage, yahoo")
+    assert web.backends == ["duckduckgo", "yahoo"]          # bing missing; google/startpage never used
+
+
+def test_web_search_tries_engines_one_by_one_when_combined_search_is_empty():
+    from ddgs.exceptions import DDGSException
+    web, fake = provider({"duckduckgo, brave, mojeek, yahoo": DDGSException("No results found."),
+                          "duckduckgo": [], "brave": DDGSException("Connection reset"),
+                          "mojeek": [{"title": "M", "href": "https://m.com", "body": "found"}]})
+    results = web.search("q", 5)
+    assert results[0].url == "https://m.com"
+    assert fake.calls[1:] == ["duckduckgo", "brave", "mojeek"]
+    assert web.last_errors["duckduckgo"] == "no results"
+    assert "Connection reset" in web.last_errors["brave"]
+
+
+def test_web_search_all_engines_empty_is_an_error_not_silence():
+    web, _ = provider({"*": []})
+    with pytest.raises(SearchError, match="no results"):
+        web.search("q", 5)
 
 
 @pytest.mark.parametrize("error,expected", [
@@ -164,22 +199,25 @@ def test_web_search_maps_results_and_skips_bad_urls():
 ])
 def test_web_search_maps_ddgs_errors(error, expected):
     from ddgs import exceptions
-    exc = getattr(exceptions, error)("boom")
-    provider = WebSearchProvider(Config(), client_factory=lambda c: FakeDDGS(error=exc))
+    web, _ = provider({"*": getattr(exceptions, error)("boom")})
     with pytest.raises(expected):
-        provider.search("q", 5)
+        web.search("q", 5)
 
 
-def test_web_search_no_results_and_generic_errors():
+def test_web_search_generic_and_network_errors():
     from ddgs.exceptions import DDGSException
-    no_results = WebSearchProvider(Config(), client_factory=lambda c: FakeDDGS(error=DDGSException("No results found.")))
-    assert no_results.search("q", 5) == []
-    broken = WebSearchProvider(Config(), client_factory=lambda c: FakeDDGS(error=DDGSException("weird")))
+    web, _ = provider({"*": DDGSException("weird")})
     with pytest.raises(SearchError):
-        broken.search("q", 5)
-    offline = WebSearchProvider(Config(), client_factory=lambda c: FakeDDGS(error=DDGSException("Connection refused")))
+        web.search("q", 5)
+    web, _ = provider({"*": DDGSException("Connection refused")})
     with pytest.raises(NetworkError):
-        offline.search("q", 5)
+        web.search("q", 5)
+
+
+def test_web_search_with_no_usable_engines():
+    web, _ = provider({}, available={"google"})
+    with pytest.raises(SearchError):
+        web.search("q", 5)
 
 
 # -------------------------------------------------------------- extractor --

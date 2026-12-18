@@ -29,8 +29,16 @@ pytest -m live --live     # real-internet checks (Wikipedia, web search, three r
 | Date | Environment | Offline suite | Live tests |
 |---|---|---|---|
 | 2026-12-18 | Linux, Python 3.13.18 (development workspace) | **117 passed** | 6 skipped: not runnable, see below |
+| 2026-12-18 | Jim's PC: Windows, Python 3.13.14 | not run | **5 passed, 1 failed**: Wikipedia lookup, disambiguation and all three real questions passed; `test_live_web_search` got no web results |
+| 2026-12-18 | Linux, Python 3.13.18 (after web-search fixes) | **122 passed** | not runnable here |
 
-**Not yet verified against the real internet.** The development workspace's network blocks
+**Live status.** The first live run on Jim's Windows PC showed Wikipedia and the full question
+pipeline working, but general web search returned nothing (ddgs also warned that its Bing engine
+is disabled in version 9.16.1). Fixes: unavailable engines are now skipped, each engine is retried
+on its own when the combined search is empty, "every engine returned nothing" is reported as an
+error instead of silence, and `python -m pegasus --diagnose` shows each engine's result and error.
+
+Earlier note: the development workspace's network The development workspace's network blocks
 Wikipedia and the search engines, so the live tests could not run there. The real CLI was
 started and correctly reported "I can't reach the internet right now". The Wikipedia and ddgs
 code follows their documented formats (and the installed ddgs 9.16.1 source), and the offline
