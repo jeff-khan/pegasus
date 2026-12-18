@@ -40,3 +40,6 @@
   * New `python -m pegasus --diagnose` (`cli/diagnose.py`) that tests Wikipedia and each engine
     separately and prints timings and errors.
   * Live web-search test now prints per-engine errors when it fails.
+* Diagnose on Jim's PC: Wikipedia OK; Yahoo returned 5 results; DuckDuckGo, Brave and Mojeek
+  returned nothing within a second (most likely they answer automated requests with a block
+  page). Yahoo is now first in `ddgs_backends` so the per-engine retry reaches it first.

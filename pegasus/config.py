@@ -18,7 +18,7 @@ class Config:
     # installed ddgs version does not offer are skipped automatically.
     # Never used: Google (scraping it breaks its terms of service), Startpage
     # (a front end to Google results) and Grokipedia (AI-generated articles).
-    ddgs_backends: str = "duckduckgo, brave, mojeek, yahoo, bing"
+    ddgs_backends: str = "yahoo, duckduckgo, brave, mojeek, bing"
     search_timeout: float = 12.0     # seconds to wait for the web search engines
     ddgs_region: str = "us-en"
     max_web_results: int = 8

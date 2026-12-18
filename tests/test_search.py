@@ -166,7 +166,7 @@ def test_web_search_maps_results_and_skips_bad_urls():
                                 {"title": "B", "href": "javascript:void(0)", "body": "bad"}]})
     results = web.search("q", 5)
     assert [(r.title, r.url, r.snippet) for r in results] == [("A", "https://a.com", "Alpha")]
-    assert fake.calls == ["duckduckgo, brave, mojeek, yahoo"]
+    assert fake.calls == ["yahoo, duckduckgo, brave, mojeek"]
 
 
 def test_web_search_skips_uninstalled_and_forbidden_engines():
@@ -177,12 +177,12 @@ def test_web_search_skips_uninstalled_and_forbidden_engines():
 
 def test_web_search_tries_engines_one_by_one_when_combined_search_is_empty():
     from ddgs.exceptions import DDGSException
-    web, fake = provider({"duckduckgo, brave, mojeek, yahoo": DDGSException("No results found."),
+    web, fake = provider({"yahoo, duckduckgo, brave, mojeek": DDGSException("No results found."),
                           "duckduckgo": [], "brave": DDGSException("Connection reset"),
                           "mojeek": [{"title": "M", "href": "https://m.com", "body": "found"}]})
     results = web.search("q", 5)
     assert results[0].url == "https://m.com"
-    assert fake.calls[1:] == ["duckduckgo", "brave", "mojeek"]
+    assert fake.calls[1:] == ["yahoo", "duckduckgo", "brave", "mojeek"]
     assert web.last_errors["duckduckgo"] == "no results"
     assert "Connection reset" in web.last_errors["brave"]
 
