@@ -73,8 +73,9 @@ _RULES: list[tuple[Intent, re.Pattern[str]]] = [
     (Intent.AFFIRM, _rx(r"^(?:yes|yeah|yep|yup|sure|ok|okay|correct|right|exactly|"
                         r"that'?s right|indeed|of course)\W*$")),
     (Intent.DENY, _rx(r"^(?:no+|nope|nah|not really|wrong|that'?s wrong|incorrect)(?:[\s,!.]+(?:no+|nope|nah))*\W*$")),
-    (Intent.PRAISE, _rx(r"^(?:(?:that'?s |you(?:'re| are) )?(?:great|awesome|amazing|cool|nice|"
-                        r"perfect|brilliant|helpful|smart|good job|well done)(?: job)?\W*)$")),
+    (Intent.PRAISE, _rx(r"^(?:(?:that'?s |you(?:'re| are) )?(?:a |such a |so )?(?:great|awesome|amazing|cool|nice|"
+                        r"perfect|brilliant|helpful|smart|good job|well done|good boy|good bot|good|the best)"
+                        r"(?: job| boy| bot)?\W*)$")),
     (Intent.COMPLAINT, _rx(r"^(?:(?:that'?s |you(?:'re| are) )?(?:useless|dumb|stupid|"
                            r"not helpful|unhelpful|bad|terrible)\W*|that'?s not what i asked\W*)$")),
 ]

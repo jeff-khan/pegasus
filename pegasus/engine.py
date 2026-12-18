@@ -27,7 +27,7 @@ from pegasus.context.session import Clarification, EntityKind, Session, Turn, gu
 from pegasus.errors import NetworkError, RateLimitError, SearchError
 from pegasus.nlp.intent import Intent, detect_intent
 from pegasus.nlp.question import AnswerType, ParsedQuestion, QType, parse_question, strip_determiners
-from pegasus.nlp.text import capitalize_first, content_terms, normalize, tokenize
+from pegasus.nlp.text import capitalize_first, content_terms, expand_slang, normalize, tokenize
 from pegasus.personality import smalltalk
 from pegasus.personality.persona import Persona
 from pegasus.ranking.scorer import rank
@@ -67,7 +67,7 @@ class Pegasus:
     # ------------------------------------------------------------------
     def handle(self, message: str) -> Response:
         """Process one user message and return PEGASUS's reply."""
-        message = normalize(message)
+        message = expand_slang(normalize(message))
         resolved_text = message
 
         response: Response | None = None

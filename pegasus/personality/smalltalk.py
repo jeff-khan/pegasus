@@ -47,6 +47,11 @@ def standardise(text: str) -> str:
     t = re.sub(r"[()\[\]\"]", " ", t)
     t = re.sub(r"\bpegasus(?: ai| bot)?\b,?", " ", t)
     t = re.sub(r"\b(?:bro|dude|man|mate)\b,?", " ", t)
+    # "ur cool" / "your so smart" usually mean "you're".
+    t = re.sub(r"\byour (?=(?:so |very |really |such |a |an |the |just |kind of |pretty )?"
+               r"(?:cool|smart|great|awesome|nice|good|funny|amazing|helpful|best|clever|fast|brilliant|kind|"
+               r"sweet|fun|interesting|genius|dumb|stupid|useless|bad|slow|boring|annoying|wrong|weird|broken|"
+               r"terrible|right|project|bot|robot|program|joke)\b)", "you're ", t)
     t = re.sub(r"\s+", " ", t).strip(" ,.!?")
     return t
 
@@ -107,7 +112,8 @@ I_FROM = _rx(r"^i(?:'m| am) from (?P<x>[a-z][a-z \-]{1,40})$")
 I_LIKE = _rx(r"^i (?:really )?(?P<v>like|love|enjoy|hate|dislike) (?P<x>[a-z][a-z \-]{1,50})$")
 ACK = _rx(r"^(?:not yet|not now|maybe(?: later)?|later|nothing|nothing really|never ?mind|nvm|idk|"
           r"i don't know|i'm not sure|not sure|hmm+|h+m+|lol|haha+|ha|cool|ok cool|nice|alright|all right|"
-          r"fine|i see|interesting|wow|oh|ah|really|whatever|same|me too|true|fair enough|got it)$")
+          r"fine|i see|interesting|wow|oh|ah|really|whatever|same|me too|true|fair enough|got it|"
+          r"you're welcome|your welcome|no problem|np|anytime|bruh|lmao|omg)$")
 POSITIVE = {"happy", "great", "good", "fine", "ok", "okay", "excited", "glad", "awesome"}
 
 
@@ -188,6 +194,8 @@ def reply(text: str, session: "Session", persona: "Persona") -> SmallTalk | None
     m = OPINION.match(t)
     if m:
         return SmallTalk(say("self_opinion", x=(m.group("x") or m.group("y")).strip()))
+    if WHAT_DO_YOU_MEAN.match(t):
+        return SmallTalk(say("clarify_self"))
     if second_person and TALKING_TO_YOU.search(t):
         return SmallTalk(say("talking_to_me", name=name))
     # Any other question or remark addressed to "you" is about PEGASUS: never a search.
@@ -200,6 +208,8 @@ def reply(text: str, session: "Session", persona: "Persona") -> SmallTalk | None
 # Helpers for talk about PEGASUS
 # ---------------------------------------------------------------------------
 
+WHAT_DO_YOU_MEAN = _rx(r"^(?:what do you mean|what does that mean|huh|what|i don't understand|you lost me|"
+                       r"what are you (?:on about|talking about|saying))$")
 SECOND_PERSON = _rx(r"\b(?:you|your|yours|yourself|you're|you've|you'll|you'd)\b")
 TALKING_TO_YOU = _rx(r"(?:talking|speaking|saying (?:it |this |that )?|asking|referring) to you|"
                      r"(?:i mean|i meant|i'm asking) you|not (?:a )?search")

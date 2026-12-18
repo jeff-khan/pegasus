@@ -132,3 +132,16 @@ def test_you_statements():
     bot = make_bot(auto_search=False)
     assert "never listen" in bot.handle("you never listen").text
     assert "?" in bot.handle("you are a mystery").text
+
+
+@pytest.mark.parametrize("line", ["u r gd boi", "ur cool", "ur so smart", "good bot", "hru", "wdym"])
+def test_chat_slang_is_talk_not_search(line):
+    r = make_bot(auto_search=False).handle(line)
+    assert r.kind == ResponseKind.CHAT and not r.sources
+    assert "look up" not in r.text and "search for" not in r.text, r.text
+
+
+def test_slang_expansion_keeps_capitals():
+    from pegasus.nlp.text import expand_slang
+    assert expand_slang("u r gd boi") == "you are good boy"
+    assert expand_slang("what is R used for") == "what is R used for"

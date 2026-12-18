@@ -35,6 +35,33 @@ def normalize(text: str) -> str:
 
 
 # ---------------------------------------------------------------------------
+# Chat slang
+# ---------------------------------------------------------------------------
+
+# Common chat abbreviations -> standard English. Only *lower-case* tokens are replaced, so
+# names and acronyms written in capitals ("R", "U.S.") are left alone.
+SLANG: dict[str, str] = {
+    "u": "you", "r": "are", "ur": "your", "urs": "yours", "ya": "you", "yu": "you",
+    "gd": "good", "gud": "good", "gr8": "great", "boi": "boy", "noice": "nice", "luv": "love",
+    "pls": "please", "plz": "please", "thx": "thanks", "thnx": "thanks", "tq": "thank you",
+    "wat": "what", "wut": "what", "wht": "what", "y": "why", "cuz": "because", "coz": "because",
+    "bc": "because", "abt": "about", "smth": "something", "sth": "something", "ppl": "people",
+    "rn": "right now", "tbh": "to be honest", "ngl": "not going to lie", "hru": "how are you",
+    "wdym": "what do you mean", "wbu": "what about you", "hbu": "how about you", "sup": "what's up",
+    "wassup": "what's up", "whatsup": "what's up", "lemme": "let me", "gimme": "give me",
+    "dunno": "don't know", "kinda": "kind of", "sorta": "sort of", "bday": "birthday",
+    "im": "i'm", "ive": "i've", "dont": "don't", "cant": "can't", "wont": "won't", "doesnt": "doesn't",
+    "isnt": "isn't", "didnt": "didn't", "whats": "what's", "thats": "that's", "youre": "you're",
+}
+_SLANG_TOKEN = re.compile(r"\b[a-z0-9]+\b")
+
+
+def expand_slang(text: str) -> str:
+    """"u r gd boi" -> "you are good boy". Capitalised words are never changed."""
+    return _SLANG_TOKEN.sub(lambda m: SLANG.get(m.group(0), m.group(0)), text)
+
+
+# ---------------------------------------------------------------------------
 # Tokens
 # ---------------------------------------------------------------------------
 

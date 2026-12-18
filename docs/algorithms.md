@@ -13,6 +13,13 @@ non-breaking spaces. `normalize` makes it uniform:
    with "-".
 3. A regular expression `\s+` collapses runs of whitespace into one space.
 
+## 1b. Chat slang (`nlp/text.py: expand_slang`)
+
+Before any other step, lower-case chat abbreviations are replaced from a table (`SLANG`):
+"u" → "you", "r" → "are", "gd" → "good", "hru" → "how are you", "wdym" → "what do you mean",
+"abt" → "about", "plz" → "please", "im" → "i'm"... Only lower-case tokens are replaced, so a
+capitalised "R" (the programming language) or "U.S." is left alone.
+
 ## 2. Tokenizing (`tokenize`, `words`)
 
 A *token* is one word-like unit. The regular expression

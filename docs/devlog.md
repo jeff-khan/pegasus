@@ -88,3 +88,7 @@ got filler or offers; "what is the..." questions needed a "yes" before searching
   anything addressed to "you"; offers with an unresolvable pronoun ask what it refers to.
 * `intent.py`: "no no" counts as "no".
 * Tests: Jim's transcript replayed in `test_smalltalk.py`; 183 offline tests pass.
+* Chat slang: `nlp/text.py: expand_slang` turns lower-case abbreviations into standard English
+  before anything else ("u r gd boi" → "you are good boy", "hru", "wdym", "thx", "abt", "plz"...).
+  Capitalised words are never changed. "ur cool" is read as "you're cool"; "good boy/bot" counts as
+  praise; "what do you mean" asks which part to explain. 190 offline tests pass.

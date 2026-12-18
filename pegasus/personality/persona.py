@@ -194,13 +194,21 @@ TEMPLATES: dict[str, list[str]] = {
         "of templates for replies. No neural networks anywhere.",
     ],
     "self_generic_more": ["I'm happy to talk about myself, but I'm just code. What made you curious?"],
-    "you_are_positive": ["Thank you! That means a lot coming from you.", "Aw, thanks! You're pretty {x} yourself."],
+    "you_are_positive": [
+        "Thank you! That means a lot coming from you.",
+        "Aw, thanks! I'm trying my best.",
+        "Hehe, thanks! You're not so bad yourself.",
+    ],
     "you_are_negative": [
         "Ouch. I'm sorry, I'm still learning my rules. What did I get wrong?",
         "Sorry about that! Tell me what went wrong and my creator can improve me.",
     ],
     "you_are_generic": ["Am I {x}? Why do you say that?", "Interesting. What makes you say I'm {x}?"],
     "you_verb": ["Why do you say I {x}?", "Hmm, do I really {x}? Tell me more."],
+    "clarify_self": [
+        "Sorry, I wasn't very clear! Which part should I explain?",
+        "My bad. Could you tell me which bit confused you?",
+    ],
     "talking_to_me": [
         "Sorry{name}! You're talking to me, not asking me to search. I'm listening.",
         "Got it, this is about me. Go on, I'm all ears.",
