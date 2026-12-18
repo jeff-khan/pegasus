@@ -1,0 +1,64 @@
+# Design decisions
+
+Each entry: what was decided, why, and what was rejected.
+
+### D1. No NLTK or spaCy: write our own tokenizer, sentence splitter and stemmer
+*Why:* the project forbids pretrained models at runtime. spaCy's pipelines and NLTK's
+default sentence tokenizer (Punkt) are trained statistical models. Writing simple rule-based
+versions keeps PEGASUS fully explainable and is a good learning exercise.
+*Trade-off:* less accurate on unusual text; acceptable because they only feed matching.
+
+### D2. Search sources: Wikipedia API + ddgs, no Google
+*Why:* Google's Custom Search JSON API is closed to new customers and shuts down on
+1 January 2027; scraping google.com breaks its terms of service and triggers CAPTCHAs.
+Wikipedia's API is official, free and reliable. `ddgs` (MIT licence) queries several public
+engines with no API key.
+*Rejected:* Brave Search API (no free tier any more; needs a credit card), self-hosted SearXNG
+(heavy setup on Windows). Both can be added later as another `SearchProvider`.
+*Risk:* ddgs is unofficial and may be rate-limited or break; PEGASUS then uses Wikipedia alone.
+Its Google backend is never enabled, and Grokipedia (AI-generated articles) is excluded.
+
+### D3. Extractive answers only
+*Why:* without a language model, writing new sentences would mean inventing text. Quoting
+source sentences with links makes every claim checkable and avoids fabrication.
+*Trade-off:* answers read less smoothly.
+
+### D4. Ranking = BM25 + hand-tuned features
+*Why:* BM25 is a proven, explainable relevance formula. Extra features capture what keyword
+matching misses (does the sentence actually contain a date for a "when" question?).
+All weights live at the top of `ranking/scorer.py` so they can be tuned.
+
+### D5. An explicit "I don't know" threshold
+*Why:* the project requires avoiding fabricated answers. Below `min_answer_score` PEGASUS says
+it couldn't find a reliable answer and shows pages worth checking.
+
+### D6. Ask when a topic is ambiguous
+*Why:* answering about the element when the user meant the planet would be wrong but look
+confident. Wikipedia's disambiguation flag gives a reliable, free signal.
+
+### D7. Entity kinds for pronoun matching
+*Why:* "he" should never resolve to "Tesla", and "it" never to "Elon Musk". Kinds are guessed
+from Wikipedia's first sentence and question shapes; PEGASUS always states what it assumed so a
+wrong guess is visible.
+
+### D8. Interfaces (abstract classes) for search providers and memory
+*Why:* modularity. Tests swap in fakes; Stage 2 will add a Google Drive memory store and could
+add more search providers without touching the engine.
+
+### D9. Offline test fixtures instead of recorded live responses
+*Why:* tests must be fast, repeatable and runnable anywhere. Live behaviour is covered by
+separate `--live` tests. *Note:* the development workspace could not reach the search sites,
+so the fixtures are hand-written in the style of real sources (see testing.md).
+
+### D10. Be a polite web client
+*Why:* identify ourselves with a descriptive User-Agent, respect robots.txt, use timeouts,
+cap page size, skip social media and binary files, cache pages per session, and read at most
+four pages per question.
+
+### D11. Session-only memory (Stage 1 rule)
+Everything (history, mentions, your name, chosen meanings) lives in memory and disappears on
+exit. Nothing is written to disk.
+
+### D12. Plain `input()` for the terminal
+*Why:* works the same on Windows, macOS and Linux with no extra packages. Colours use ANSI codes,
+enabled on Windows through the console API, and can be turned off with `--no-color`.
