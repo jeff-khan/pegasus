@@ -26,6 +26,7 @@ Commands:
   /help      show this help
   /search    search for something right now, e.g. /search capital of Peru
   /auto      also search bare topics without asking first (toggle)
+  /more      show more detail on my last answer (or just say "more")
   /sources   show the sources of my last answer again
   /history   show this session's conversation
   /reset     forget this conversation (start fresh)
@@ -135,6 +136,8 @@ class ChatApp:
                 self.print(self.c.dim("Tell me what to search for, e.g. /search capital of Peru\n"))
             else:
                 self.show(self.bot.handle(f"search {query}"))
+        elif cmd == "/more":
+            self.show(self.bot.handle("more"))
         elif cmd == "/auto":
             session = self.bot.session
             session.auto_search = not session.auto_search

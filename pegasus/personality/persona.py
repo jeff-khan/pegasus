@@ -102,6 +102,8 @@ TEMPLATES: dict[str, list[str]] = {
     ],
     "name_recall": ["Your name is {user}.", "You told me your name is {user}."],
     "name_unknown": ["You haven't told me your name yet. What should I call you?"],
+    "no_more": ["That's everything useful I found on it.", "I've got nothing more on that one.",
+                "That's all my sources said that was worth repeating."],
     "answer_intro": ["Here's what I found:", "According to my sources:", "This is what I found:"],
     "unknown": [
         "I couldn't find a reliable answer to that. Could you rephrase it or add more detail?",

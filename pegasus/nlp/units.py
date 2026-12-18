@@ -31,7 +31,7 @@ _FAMILY_RX = {family: re.compile(rf"^(?:{pattern})$", re.IGNORECASE) for family,
 
 # The attribute or adjective in a question -> the family of the answer's unit.
 ATTRIBUTE_FAMILIES: dict[str, str] = {
-    "mass": "mass", "weight": "mass", "heavy": "mass",
+    "mass": "mass", "weight": "mass", "heavy": "mass", "weigh": "mass",
     "height": "length", "tall": "length", "high": "length", "length": "length", "long": "length",
     "distance": "length", "far": "length", "diameter": "length", "radius": "length", "depth": "length",
     "deep": "length", "wide": "length", "width": "length", "elevation": "length", "circumference": "length",
@@ -86,6 +86,36 @@ def number_with_unit(sentence: str, family: str) -> str:
             bare = re.search(r"[$€£]\s?\d[\d,]*(?:\.\d+)?(?:\s?(?:million|billion|trillion))?", sentence) or bare
         if bare:
             return bare.group(0).strip()
+    return ""
+
+
+_WORD_RE = re.compile(r"[\w'’]+(?:[-–—][\w]+)*")
+
+
+def number_near_word(sentence: str, family: str, anchors: set[str], after: int = 7, before: int = 3) -> str:
+    """The first "<number> <unit>" of ``family`` that sits close to one of the ``anchors``.
+
+    "The mass of the Sun is 1.989 × 10^30 kg" -> "1.989 × 10^30 kg" (the value comes a few words
+    after "mass"). In "...the mass–energy conversion rate of 4.26 billion kg/s (which requires
+    600 billion kg of hydrogen)" the figure is far from the word "mass" ("mass–energy" is a
+    different word), so it is *not* the Sun's mass and "" is returned.
+
+    ``after`` is how many words the value may come after the anchor word; ``before`` how many
+    words it may come before it ("7.3 × 10^22 kg in mass").
+    """
+    rx = re.compile(rf"(?<![\w.]){NUMBER}\s?(?:\(\s?)?(?:{UNIT_PATTERNS[family]})(?![\w/])", re.IGNORECASE)
+    words = [(m.start(), m.group(0).lower()) for m in _WORD_RE.finditer(sentence)]
+    anchor_positions = [i for i, (_, w) in enumerate(words) if w in anchors]
+    if not anchor_positions:
+        return ""
+    for m in rx.finditer(sentence):
+        first = sum(1 for start, _ in words if start < m.start())   # index of the value's first word
+        last = sum(1 for start, _ in words if start < m.end())      # index just past the value
+        for a in anchor_positions:
+            if 0 < first - a <= after:          # "mass of about 7.3 × 10^22 kg"
+                return m.group(0).strip()
+            if 0 <= a - last <= before:         # "330 metres (1,083 ft) tall"
+                return m.group(0).strip()
     return ""
 
 

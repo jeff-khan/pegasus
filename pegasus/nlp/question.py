@@ -281,7 +281,8 @@ def parse_question(raw: str) -> ParsedQuestion:
         if adj and adj.group(1).lower() in HOW_NUMBER_WORDS:
             predicate = adj.group(1).lower()
         # "how many moons does Mars have" -> drop trailing "have"; noun after "many" is predicate.
-        elif tokens:
+        # ("how much does the Sun weigh": no noun; the verb at the end is the predicate.)
+        elif tokens and not aux:
             predicate = tokens[0]
             tokens = tokens[1:]
             if tokens and tokens[0].lower() in AUXILIARIES:

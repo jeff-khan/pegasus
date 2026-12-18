@@ -20,7 +20,8 @@ from __future__ import annotations
 import random
 import re
 
-from pegasus.answer.composer import Response, ResponseKind, compose_answer, compose_clarification
+from pegasus.answer.composer import (Response, ResponseKind, compose_answer, compose_clarification,
+                                     compose_more)
 from pegasus.config import Config
 from pegasus.context.resolver import Resolution, resolve
 from pegasus.context.session import Clarification, EntityKind, Session, Turn, guess_kind
@@ -38,6 +39,11 @@ _NAME_TELL = re.compile(r"^(?:my name is|my name's|call me|i am called|i'm calle
 _NAME_ASK = re.compile(r"^(?:what(?:'s| is) my name|who am i|do you (?:know|remember) my name)\W*$", re.IGNORECASE)
 _PLACE_ATTRIBUTES = {"capital", "population", "area", "gdp", "president", "prime minister", "mayor",
                      "currency", "language", "flag", "king", "queen"}
+# "more", "tell me more", "go on", "details please" right after an answer.
+MORE_RE = re.compile(r"^(?:(?:ok|okay|and|so)\s+)?(?:(?:tell|show|give) me\s+)?(?:(?:some|a (?:bit|little))\s+)?"
+                     r"(?:more|more details?|more info(?:rmation)?|details?|elaborate|go on|continue|"
+                     r"what else|anything else)(?:\s+(?:please|pls|plz))?[\s?!.]*$", re.IGNORECASE)
+
 _DECLINE = re.compile(r"^(?:no+|nope|nah)\b[\s,!.]*(?P<rest>.*)$", re.IGNORECASE)
 # "for marks", "because...": a continuation of the conversation, not a topic to look up.
 _FRAGMENT_START = re.compile(r"^(?:for|to|with|about|because|since|as|of|in|on|at|by|from|and|but|or|so)\b",
@@ -71,7 +77,10 @@ class Pegasus:
         resolved_text = message
 
         response: Response | None = None
-        if self.session.pending is not None:
+        extras, self.session.more = self.session.more, None
+        if extras is not None and MORE_RE.match(message.strip()):
+            response, self.session.more = compose_more(extras, self.persona)
+        if response is None and self.session.pending is not None:
             response = self._handle_clarification_reply(message)
 
         if response is None:
@@ -248,6 +257,7 @@ class Pegasus:
             response.assumptions.append(f"I read that as: {capitalize_first(resolution.text)}?")
 
         self._update_context(question, evidence, response, ranked[0] if ranked else None, topic)
+        self.session.more = list(response.more) if response.kind == ResponseKind.ANSWER else None
         return response
 
     # ------------------------------------------------------------------

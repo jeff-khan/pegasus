@@ -120,6 +120,7 @@ Options:
 | `/help` | show help |
 | `/search <question>` | search for something right now |
 | `/auto` | toggle searching bare topics without offering first |
+| `/more` | show more detail on the last answer (saying "more" works too) |
 | `/sources` | show the sources of the last answer again |
 | `/history` | show this session's conversation |
 | `/reset` | forget the conversation and start fresh |

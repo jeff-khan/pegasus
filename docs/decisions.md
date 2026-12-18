@@ -83,3 +83,18 @@ feedback: "what is the...", "look for the...", "can you search" are obviously se
 rule: questions about the world and search commands are searched; anything addressed to "you" or
 about the user is conversation; a bare topic gets an offer. His creator's name is
 `Config.creator_name` ("Jim").
+
+### D16. Short answers first, details on request
+*Why:* Jim: "i didnt ask for THIS MUCH ANSWERS". A quantity answer is now a single templated line
+around the figure copied from the source ("The mass of the Sun is about 1.989 × 10^30 kg. [1]");
+other facts show one (trimmed) sentence, definitions two. Everything else waits for "more".
+*Trade-off:* the template words are PEGASUS's, not the source's. This is still extractive in
+the sense that matters: the fact (the figure) is copied exactly and cited, never computed or
+invented.
+
+### D17. A figure must be next to the word asked about
+*Why:* "whats the mass of the sun" was answered with a fusion sentence containing "600 billion kg
+of hydrogen". Requiring the right unit (D14/units) was not enough, because a sentence can contain
+several masses. The value now has to sit within a few words of "mass" (or "tall", "distance"...).
+*Trade-off:* some correct sentences that put the figure far from the attribute word are scored
+lower; PEGASUS then says he couldn't find the exact figure rather than risk a wrong one.

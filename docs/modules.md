@@ -50,6 +50,7 @@ failed), `RateLimitError` (asked to slow down), `FetchError` (one page could not
 `UNIT_PATTERNS` (unit words by family), `ATTRIBUTE_FAMILIES` (mass → mass, tall → length...),
 `unit_family(word)`, `split_unit(question)` (removes "in kilograms"), `number_with_unit(sentence,
 family)`. `ParsedQuestion` gains `unit_family` and `unit`.
+`number_near_word(sentence, family, anchors)` returns a figure only if it sits next to an anchor word.
 
 ## `pegasus/context/session.py`
 * `EntityKind`, `Mention` (text, kind, turn), `Turn` (one exchange), `Clarification` (a pending
@@ -112,11 +113,14 @@ and non-fatal errors.
 ## `pegasus/ranking/scorer.py`
 `Candidate` (sentence + document + score parts + extracted value), `build_candidates`,
 `rank(question, documents, config)`, `extract_value` (year / number / name / place), the
-`WEIGHTS`, `VALUE_WEIGHTS` and `RELATED_TERMS` tables, and the agreement bonus.
+`WEIGHTS`, `VALUE_WEIGHTS` and `RELATED_TERMS` tables, `ANCHOR_WORDS` / `value_anchors` (words a
+figure must sit near), and the agreement bonus.
 
 ## `pegasus/answer/composer.py`
-`Response` (text, kind, sources, assumptions, options, confidence, debug, end_conversation),
-`ResponseKind`, `Source`, `compose_answer`, `select_sentences`, `find_conflict`,
+`Response` (text, kind, sources, assumptions, options, confidence, debug, end_conversation,
+more), `ResponseKind`, `Source`, `Extra` (a held-back sentence), `compose_answer`,
+`sentence_limit`, `select_sentences`, `lead_line` (short "The mass of X is about ..." line),
+`trim_sentence`, `find_conflict`, `collect_more`, `compose_more` (the reply to "more"),
 `compose_clarification`.
 
 ## `pegasus/personality/smalltalk.py`

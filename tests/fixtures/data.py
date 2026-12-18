@@ -84,6 +84,9 @@ ARTICLES: dict[str, tuple[list[str], bool]] = {
         "The Sun is the star at the centre of the Solar System. The Sun is a G-type main-sequence star "
         "that makes up about 99.86% of the mass of the Solar System.",
         "The Sun has a diameter of about 1.39 million kilometres, or 109 times that of Earth.",
+        "Fusing four free protons into a single alpha particle releases around 0.7% of the fused mass "
+        "as energy, so the Sun releases energy at the mass–energy conversion rate of 4.26 billion kg/s "
+        "(which requires 600 billion kg of hydrogen), for 384.6 yottawatts.",
     ], False),
     "Moon": ([
         "The Moon is Earth's only natural satellite. It orbits at an average distance of 384,400 km "

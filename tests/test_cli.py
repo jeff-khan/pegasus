@@ -70,3 +70,8 @@ def test_diagnose_reports_each_engine(monkeypatch):
     text = out.getvalue()
     assert code == 0
     assert "[OK] Wikipedia" in text and "[OK] mojeek" in text and "[!!] duckduckgo: no results" in text
+
+
+def test_more_command_shows_details():
+    _, out = run(["how tall is the Eiffel Tower", "/more", "/quit"])
+    assert "330 metres (1,083 ft)" in out

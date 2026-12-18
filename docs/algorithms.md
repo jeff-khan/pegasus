@@ -157,6 +157,18 @@ a sentence with only some other number ("99.86% of the mass") scores 0.15 and is
 0.45, which pushes it under the answer threshold. If nothing has the right unit, PEGASUS says his
 sources don't give the exact figure, instead of showing a related sentence.
 
+**The figure must sit next to the word asked about** (`number_near_word`, added after Jim's
+"whats the mass of the sun" picked a sentence about nuclear fusion). One sentence can hold
+several masses: "...the mass–energy conversion rate of 4.26 billion kg/s (which requires 600
+billion kg of hydrogen)". "600 billion kg" is a mass, but not *the Sun's* mass. So for the
+families where this happens (mass, length, area, temperature, speed, volume, energy) the scorer
+builds a set of *anchor words* from the question (`scorer.value_anchors`: "mass" →
+mass/weight/weighs..., "tall" → tall/height/high/stands...) and the value only counts if it
+starts at most 7 words after an anchor ("the mass of the Sun is 1.989 × 10^30 kg") or ends at most
+4 words before one ("330 metres (1,083 ft) tall"). Words joined by a dash ("mass–energy") count
+as one different word. A figure of the right unit that is *not* near an anchor gets type score
+0.4 (and the 0.45 penalty), so it falls under the answer threshold.
+
 ## 7. Reference resolution (`context/resolver.py`)
 
 The session keeps a list of **mentions** (things talked about), newest last, each with a
@@ -250,8 +262,23 @@ Weighted sum (weights in `WEIGHTS` / `VALUE_WEIGHTS`; value questions weight *ty
      they also score reasonably (reads like a paragraph);
    * then other sentences scoring at least 75% of the best, skipping near-duplicates (Jaccard
      similarity of terms above 0.45) and sentences giving a different value;
-   * value questions get at most two sentences, others at most three.
+   * value questions (when, who, where, how much) show **one** sentence; definitions and
+     topics at most two (`sentence_limit`). Jim asked for short answers.
 3. Number the sources in order of first use, and tag each sentence `[n]`.
+3b. **Short lead for quantities** (`lead_line`): for a "how much / how tall / what is the mass
+   of" question with a value, the reply is one line built from a template plus the figure copied
+   exactly from the cited source: "The mass of the Sun is about 1.989 × 10^30 kg. [1]". Templates:
+   "The {attribute} of {owner} is about {value}", "{X} is about {value} tall/high/long/wide/deep",
+   "{X} is about {value} from {Y}" (far), "{X} has a mass of about {value}" (heavy, weigh). The
+   subject's capitals are taken from the source ("the sun" → "the Sun"). Only the wording is
+   PEGASUS's; the number is never invented.
+3c. **Trimming** (`trim_sentence`): a shown sentence longer than 30 words is cut at clause
+   boundaries (";", ":", " — ", ", and/but/which...") down to the clause holding the value (or the
+   most key words), widened to at least 8 words, with "…" where text was cut.
+3d. **Details on request** (`collect_more`, `compose_more`): up to four good sentences that were
+   not shown (score at least half of the best, not near-duplicates) are kept in `Response.more`
+   and `Session.more`. "more", "tell me more", "details", "go on" or `/more` right after an
+   answer shows the next two; when none are left PEGASUS says so. Any other message clears them.
 4. **Conflict detection** (`find_conflict`): if a strong sentence from a *different* site gives
    a different value (compared with `same_value`: measurements within 2% count as the same,
    whole numbers like years must match exactly), and neither sentence mentions the other's value (so "built from 1887 to

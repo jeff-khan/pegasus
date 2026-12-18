@@ -136,6 +136,9 @@ class Session:
         self.awaiting_query = False            # user said "search" without saying what
         self.self_topic: str | None = None     # last small-talk topic about PEGASUS ("self_creator")
         self.creator_name = creator_name       # who built PEGASUS (Config.creator_name)
+        # Held-back sentences of the last answer, for "more". None = the last reply was not an
+        # answer; [] = it was, but everything has been shown.
+        self.more: list | None = None
         self.turn_count = 0
 
     # -- mentions ------------------------------------------------------------

@@ -116,3 +116,19 @@ Jim was happy with the answer (1.988 × 10^30 kg from Wikipedia's "Solar mass"),
 * Values are compared as numbers (`scorer.same_value`): measurements within 2% agree (1.988 416 and
   1.99 × 10^30 kg), while whole numbers such as years must match exactly.
 * 197 offline tests pass.
+
+## 2026-12-18: short answers, and the right mass
+
+Jim asked "whats the mass of the sun" again and got a long sentence about fusion ("...4.26 billion
+kg/s (which requires 600 billion kg of hydrogen)..."), plus "i didnt ask for THIS MUCH ANSWERS".
+
+* `units.number_near_word`: for quantity questions the figure must be within a few words of the
+  word asked about (mass, height, distance...). "mass–energy" doesn't count as "mass". The fusion
+  sentence now scores below the threshold.
+* `composer.lead_line`: quantity answers are one line, e.g. "The mass of the Sun is about
+  1.99 x 10^30 kg. [1]". Other facts show one sentence (trimmed if very long, no "Here's what I
+  found"), definitions two.
+* "more" / "tell me more" / `/more` shows held-back details after an answer.
+* "how much does the Moon weigh" is now understood as a mass question.
+* 209 offline tests pass (new `tests/test_short_answers.py`).
+

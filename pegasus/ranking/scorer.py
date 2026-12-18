@@ -28,7 +28,7 @@ from dataclasses import dataclass, field
 from pegasus.config import Config
 from pegasus.nlp.question import AnswerType, ParsedQuestion
 from pegasus.nlp.text import content_terms, split_sentences, stem
-from pegasus.nlp.units import number_with_unit, numeric_value, restore_exponents
+from pegasus.nlp.units import ATTRIBUTE_FAMILIES, number_near_word, number_with_unit, numeric_value, restore_exponents
 from pegasus.ranking.bm25 import BM25
 from pegasus.search.base import Document
 
@@ -42,7 +42,7 @@ VALUE_WEIGHTS = {"bm25": 0.30, "coverage": 0.22, "type": 0.28, "predicate": 0.12
 RELATED_TERMS: dict[str, tuple[str, ...]] = {
     "moon": ("satellite",), "moons": ("satellites",), "tall": ("height", "metres", "feet"),
     "high": ("height", "elevation"), "old": ("age", "born"), "far": ("distance",),
-    "big": ("size", "area"), "large": ("size", "area"), "long": ("length",), "heavy": ("weight", "mass"),
+    "big": ("size", "area"), "large": ("size", "area"), "long": ("length",), "heavy": ("weight", "mass"), "weigh": ("weight", "mass"),
     "founded": ("established", "incorporated", "founder"), "wrote": ("author", "written"),
     "invented": ("inventor", "invention"), "died": ("death",), "born": ("birth",),
     "population": ("inhabitants", "people", "residents"), "capital": ("seat",),
@@ -142,6 +142,39 @@ def extract_value(sentence: str, answer_type: AnswerType, exclude_terms: set[str
     return ""
 
 
+# Words that, next to a figure, show which quantity the figure is. Only for families where the
+# unit alone is ambiguous (a sentence can hold many masses or lengths).
+NEAR_FAMILIES = {"mass", "length", "area", "temperature", "speed", "volume", "energy"}
+ANCHOR_WORDS: dict[str, tuple[str, ...]] = {
+    "mass": ("mass", "masses", "weight", "weighs", "weigh", "weighing", "heavy"),
+    "weight": ("mass", "weight", "weighs", "weigh", "weighing"),
+    "heavy": ("mass", "weight", "weighs", "weigh", "weighing", "heavy"),
+    "weigh": ("mass", "weight", "weighs", "weigh", "weighing"),
+    "tall": ("tall", "height", "high", "stands", "rises"),
+    "height": ("tall", "height", "high", "stands", "rises"),
+    "high": ("tall", "height", "high", "elevation", "altitude", "stands", "rises"),
+    "far": ("far", "distance", "away", "distant"),
+    "distance": ("far", "distance", "away", "distant"),
+    "long": ("long", "length"), "length": ("long", "length"),
+    "deep": ("deep", "depth"), "depth": ("deep", "depth"),
+    "wide": ("wide", "width", "across"), "width": ("wide", "width", "across"),
+    "hot": ("hot", "temperature"), "cold": ("cold", "temperature"),
+    "fast": ("fast", "speed", "speeds", "velocity"), "speed": ("fast", "speed", "speeds", "velocity"),
+}
+
+
+def value_anchors(q: ParsedQuestion) -> set[str]:
+    """Words a figure must sit near to answer a quantity question (empty set = no check)."""
+    if q.unit_family not in NEAR_FAMILIES:
+        return set()
+    anchors: set[str] = set()
+    for word in f"{q.attribute} {q.predicate}".lower().split():
+        if word in ANCHOR_WORDS or word in ATTRIBUTE_FAMILIES:
+            anchors.add(word)
+            anchors.update(ANCHOR_WORDS.get(word, ()))
+    return anchors
+
+
 def _type_score(c: Candidate, q: ParsedQuestion, subject_terms: set[str]) -> float:
     text = c.text
     t = q.answer_type
@@ -153,7 +186,13 @@ def _type_score(c: Candidate, q: ParsedQuestion, subject_terms: set[str]) -> flo
         # The question asks for a quantity of a certain kind (a mass, a length...): only a number
         # with a matching unit answers it. "99.86% of the mass" is not a mass.
         if number_with_unit(text, q.unit_family):
-            return 1.0
+            anchors = value_anchors(q)
+            if not anchors or number_near_word(text, q.unit_family, anchors):
+                return 1.0
+            # A figure of the right kind, but far from the word asked about: in "the mass–energy
+            # conversion rate of 4.26 billion kg/s (which requires 600 billion kg of hydrogen)"
+            # the 600 billion kg is not the Sun's mass.
+            return 0.4
         return 0.15 if NUMBER_RE.search(re.sub(YEAR_RE, "", text)) else 0.0
     if t == AnswerType.NUMBER:
         if q.predicate == "old" and re.search(r"\b(?:born|aged?|years old)\b", text, re.IGNORECASE):
@@ -254,6 +293,7 @@ def rank(question: ParsedQuestion, documents: list[Document], config: Config) ->
     weights = VALUE_WEIGHTS if question.answer_type in (
         AnswerType.DATE, AnswerType.NUMBER, AnswerType.PERSON, AnswerType.PLACE) else WEIGHTS
 
+    anchors = value_anchors(question) if question.answer_type == AnswerType.NUMBER else set()
     bm25 = BM25([c.terms for c in candidates])
     raw = bm25.scores(query)
     top = max(raw) or 1.0
@@ -298,6 +338,8 @@ def rank(question: ParsedQuestion, documents: list[Document], config: Config) ->
         c.parts = parts
         c.score = score
         c.value = extract_value(c.text, question.answer_type, subject_terms, question.unit_family)
+        if anchors and c.value:
+            c.value = number_near_word(c.text, question.unit_family, anchors) or c.value
 
     _add_agreement(candidates, question)
     candidates.sort(key=lambda c: c.score, reverse=True)
