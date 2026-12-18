@@ -17,16 +17,15 @@ from pegasus.config import Config
 from pegasus.engine import Pegasus
 
 HELP_TEXT = """\
-Just talk to me. When you want facts, ask me to search:
-  search who wrote Pride and Prejudice     look up black holes
-  when was the Eiffel Tower built?  -> I'll offer to search; say "yes"
-  how tall is it?                   -> follow-ups after a search work straight away
-  what about Big Ben?
+Talk to me about anything, including me. When you want facts, just ask:
+  when was the Eiffel Tower built?         search who wrote Pride and Prejudice
+  how tall is it?                          look for the population of Japan
+  what about Big Ben?                      black holes  -> I'll offer to search; say "yes"
 
 Commands:
   /help      show this help
   /search    search for something right now, e.g. /search capital of Peru
-  /auto      switch between "search only when asked" (default) and "search every question"
+  /auto      also search bare topics without asking first (toggle)
   /sources   show the sources of my last answer again
   /history   show this session's conversation
   /reset     forget this conversation (start fresh)
@@ -139,7 +138,7 @@ class ChatApp:
         elif cmd == "/auto":
             session = self.bot.session
             session.auto_search = not session.auto_search
-            mode = "search every question" if session.auto_search else "search only when asked"
+            mode = "search topics without asking" if session.auto_search else "offer before searching a bare topic"
             self.print(self.c.dim(f"Mode: {mode}.\n"))
         elif cmd == "/reset":
             self.bot.session.reset()

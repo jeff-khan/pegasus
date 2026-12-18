@@ -76,9 +76,10 @@ The relevance gate and predicate check (algorithms.md section 9) and raising `mi
 from 0.35 to 0.5 make PEGASUS say "I don't know" in those cases. In the offline tests correct
 answers score 0.85 to 1.2, and the off-topic case 0.46.
 
-### D15. PEGASUS is a character who searches only when asked
-*Why:* Jim wants PEGASUS to be "him", with his own personality, not a search engine that answers
-every message with web results. Default `auto_search=False`: questions get an offer to search;
-explicit requests ("search ...", `/search`) and "yes" run the search. Follow-ups immediately after
-a search answer continue without asking again, because asking every time would be tiresome.
-`/auto` restores the original behaviour.
+### D15. PEGASUS is a character: he tells talk apart from fact requests
+*Why:* Jim wants PEGASUS to be "him", with his own personality, and to "know when I'm talking to
+him and when I'm searching". First version: every question got an offer to search. Jim's
+feedback: "what is the...", "look for the...", "can you search" are obviously searches. Final
+rule: questions about the world and search commands are searched; anything addressed to "you" or
+about the user is conversation; a bare topic gets an offer. His creator's name is
+`Config.creator_name` ("Jim").

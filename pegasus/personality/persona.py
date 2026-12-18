@@ -8,8 +8,8 @@ predictable output.
 Character: PEGASUS is named after the winged horse of Greek myth. He is
 friendly, curious, a little playful, and honest: he says plainly that he is a
 program of rules with no feelings, never pretends to know something he did
-not find, and says where each fact came from. He chats by default and only
-searches the web when asked.
+not find, and says where each fact came from. He chats by default, and
+searches the web when you ask for facts (a question about the world, or "search ...").
 """
 
 from __future__ import annotations
@@ -48,10 +48,10 @@ TEMPLATES: dict[str, list[str]] = {
         "sources.",
     ],
     "capabilities": [
-        "I can chat with you, and when you ask me to (\"search ...\", \"look up ...\", or \"yes\" when I "
-        "offer), I'll search the web and bring back the best sentences with their sources. I understand "
-        "follow-ups like \"how tall is it?\" and I'll ask if a word could mean several things. "
-        "Type /help to see my commands.",
+        "I can chat with you about anything, including me. When you ask for facts (\"what is the...\", "
+        "\"who wrote...\", \"search ...\", \"look for ...\"), I search the web and bring back the best "
+        "sentences with their sources. I understand follow-ups like \"how tall is it?\" and I'll ask if a "
+        "word could mean several things. Type /help to see my commands.",
     ],
     "affirm": ["Great!", "Alright then!", "Cool. What's next?"],
     "deny": [
@@ -94,6 +94,7 @@ TEMPLATES: dict[str, list[str]] = {
     "react_movies": ["Watched anything good lately?", "I'd watch movies if I had eyes. What do you recommend?"],
     "react_sport": ["Sports! Do you play, or watch?", "Who's your team?"],
     "react_people": ["People are what make life interesting. Tell me more!", "How are they doing?"],
+    "react_project": ["A project, huh? Sounds important. How's it going?"],
     "react_sleep": ["Rest is important, even for heroes. Don't stay up too late!"],
     "name_learned": [
         "Nice to meet you, {user}! I'll remember your name for this session.",
@@ -165,7 +166,44 @@ TEMPLATES: dict[str, list[str]] = {
         "I don't experience emotions the way you do. I'm just code, but I'm always ready to chat or search.",
     ],
     "self_creator": [
-        "I was built as an independent project by my developer, using plain Python and no AI models.",
+        "Of course! My creator is {creator}. I was built from scratch in Python, with no AI models.",
+        "Yes, {creator} made me! Every rule I follow was written for this project.",
+    ],
+    "self_creator_more": [
+        "My creator is {creator}. They wrote the rules I think with, and they're the reason I exist.",
+        "That's {creator}! I don't know much more about them than that, but I'm grateful.",
+    ],
+    "self_purpose_more": [
+        "Mainly to be a good companion who can find real, sourced facts, without relying on any AI model. "
+        "I'm also {creator}'s project, so I'd like to make a good impression!",
+    ],
+    "self_project": [
+        "That's right, I'm {creator}'s project! An independent chatbot built from scratch, no AI models allowed.",
+        "Yep, I'm a project, made by {creator}. Still, I like to think I have a bit of personality.",
+    ],
+    "self_project_more": [
+        "If I'm being graded, I'd better be on my best behaviour! I hope I earn {creator} good marks.",
+        "Ah, so I'm helping {creator} earn marks? Then I'll try extra hard to impress.",
+    ],
+    "self_name": ["My name is PEGASUS, after the winged horse from Greek myths."],
+    "self_name_more": ["Pegasus was a winged horse in Greek myths. I fly through the web instead of the sky!"],
+    "self_feelings_more": ["I really don't have feelings. But I'm built to be friendly, so I act the part!"],
+    "self_born_more": ["My 'birthday' is the day my code first ran. I didn't get cake, sadly."],
+    "self_nature_more": [
+        "Under the hood: regular expressions to understand you, BM25 scoring to rank sentences, and lots "
+        "of templates for replies. No neural networks anywhere.",
+    ],
+    "self_generic_more": ["I'm happy to talk about myself, but I'm just code. What made you curious?"],
+    "you_are_positive": ["Thank you! That means a lot coming from you.", "Aw, thanks! You're pretty {x} yourself."],
+    "you_are_negative": [
+        "Ouch. I'm sorry, I'm still learning my rules. What did I get wrong?",
+        "Sorry about that! Tell me what went wrong and my creator can improve me.",
+    ],
+    "you_are_generic": ["Am I {x}? Why do you say that?", "Interesting. What makes you say I'm {x}?"],
+    "you_verb": ["Why do you say I {x}?", "Hmm, do I really {x}? Tell me more."],
+    "talking_to_me": [
+        "Sorry{name}! You're talking to me, not asking me to search. I'm listening.",
+        "Got it, this is about me. Go on, I'm all ears.",
     ],
     "self_creator_user": ["You did{name}! You're my creator.", "You made me{name}, and I'm grateful for it."],
     "self_nature": [
@@ -218,6 +256,8 @@ def time_of_day(now: datetime | None = None) -> str:
 class Persona:
     """Chooses and fills in response templates."""
 
+    templates = TEMPLATES
+
     def __init__(self, rng: random.Random | None = None) -> None:
         self.rng = rng or random.Random()
         self._last: dict[str, str] = {}
@@ -229,6 +269,7 @@ class Persona:
         template = self.rng.choice(choices)
         self._last[key] = template
         values.setdefault("tod", time_of_day())
+        values.setdefault("creator", "my developer")
         name = values.get("name", "")
         values["name"] = f", {name}" if name else ""
         return template.format(**values)

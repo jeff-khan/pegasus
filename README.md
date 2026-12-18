@@ -1,8 +1,8 @@
 # PEGASUS
 
-PEGASUS is an independent chatbot character who lives in your terminal. He chats with you, and
-when you ask him to look something up, he searches the web, reads the pages, and answers by
-quoting the most relevant sentences, with links to where each one came from.
+PEGASUS is an independent chatbot character who lives in your terminal. He chats with you
+(including about himself), and when you ask for facts he searches the web, reads the pages, and
+answers by quoting the most relevant sentences, with links to where each one came from.
 
 PEGASUS uses **no AI models, no AI APIs and no paid services**. All of its language handling
 (understanding questions, working out what "it" means, ranking sentences, choosing replies) is
@@ -20,11 +20,11 @@ You: hey
 PEGASUS:
   Hey! Good to see you. How's it going?
 
-You: When was the Eiffel Tower built?
+You: who made you?
 PEGASUS:
-  Good question! Want me to look up "When was the Eiffel Tower built"? Just say yes.
+  Of course! My creator is Jim. I was built from scratch in Python, with no AI models.
 
-You: yes
+You: When was the Eiffel Tower built?
 PEGASUS:
   Here's what I found:
   It is named after the engineer Gustave Eiffel, whose company designed and built the
@@ -46,9 +46,10 @@ You: What about Big Ben?
 
 *(This example comes from the offline test data. Real answers depend on what the web returns.)*
 
-* Chats by default and **only searches when you ask**: "search ...", "look up ...", `/search ...`,
-  or "yes" when he offers. Follow-up questions right after a search are answered straight away.
-  `/auto` (or `--auto-search`) switches to searching every question.
+* **Knows when you're talking to him and when you want facts.** Questions about the world
+  ("what is the...", "who wrote...") and commands ("search ...", "look for ...", `/search ...`)
+  are searched. Anything about him ("who made you?", "you are a project") or about you is
+  conversation. A bare topic ("black holes") gets an offer first; `/auto` searches those directly.
 * Answers who, what, when, where, why, how and how-many questions, plus "tell me about X",
   "define X", or just a topic name.
 * Follows the conversation: "it", "its", "he", "she", "they", "there" and "what about X?".
@@ -104,7 +105,7 @@ Options:
 
 | Option | Effect |
 |---|---|
-| `--auto-search` | search every question straight away (default: only when asked) |
+| `--auto-search` | also search bare topics without offering first |
 | `--debug` | show how each question was understood and how sentences were scored |
 | `--no-color` | plain text output |
 | `--no-web` | Wikipedia only (skip general web search) |
@@ -118,7 +119,7 @@ Options:
 |---|---|
 | `/help` | show help |
 | `/search <question>` | search for something right now |
-| `/auto` | switch between "search only when asked" and "search every question" |
+| `/auto` | toggle searching bare topics without offering first |
 | `/sources` | show the sources of the last answer again |
 | `/history` | show this session's conversation |
 | `/reset` | forget the conversation and start fresh |

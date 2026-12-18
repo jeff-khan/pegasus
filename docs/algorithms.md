@@ -86,13 +86,20 @@ Messages are checked against small-talk patterns *before* they can become search
    "you" gets a general reply about itself. Requests such as "can you tell me..." or
    "do you know..." are let through to search.
 
-6. **Search only on request** (default). A message is a search request if it starts with
-   "search", "look up", "google", "find out" (optionally after "can you"/"please") or ends with
-   "look it up" (`smalltalk.search_request`). A question that is not a request gets an *offer*
-   ("Want me to look up ...?"), remembered in `session.offer`; "yes", "search it" or "look it up"
-   runs it, "no" drops it. A question asked right after a search answer that refers back to it
-   ("how tall is it?") is treated as continuing that search. `/auto` turns on searching every
-   question.
+6. **Talking to him vs. asking for facts.** A message is a *search* if it is a command
+   ("search", "look up", "look for", "google", "find out", optionally after "can you"/"please",
+   or ending with "look it up": `smalltalk.search_request`) or a question about the world
+   ("what is the capital of France?"). It is *conversation* if it mentions "you/your" outside an
+   information request: the "you" in "do you know when the war ended" belongs to the request, so
+   the rest ("when the war ended") is checked instead. A bare topic ("black holes") gets an
+   *offer* kept in `session.offer`: "yes", "search it" or "look it up" runs it; "no" drops it, and
+   "no, I'm talking to you" drops it and handles the rest of the message.
+6b. **Keeping the topic about PEGASUS.** Each reply about himself records a topic
+   (`session.self_topic`, e.g. `self_creator`). A short follow-up with no new subject ("do you
+   know who they are?", "why?", "for marks") gets that topic's `_more` reply. Questions about him
+   are matched by exact patterns first, then by keyword groups (creator/developer, purpose/why
+   created, born/age, feelings, nature, project/marks, name...). "You are ..." statements get
+   replies by sentiment (cool → thanks, dumb → apology, project → "I'm Jim's project").
 7. **Reactions to statements** (`smalltalk.react`): reflection patterns ("I think X" → "Why do you
    think X?") with pronoun swapping (`reflect`: my → your, you → I/me, "I are" → "I am"), then
    keyword topics (exams, work, music, games, food, code...) with matching replies.

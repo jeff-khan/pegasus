@@ -38,6 +38,11 @@ _NAME_TELL = re.compile(r"^(?:my name is|my name's|call me|i am called|i'm calle
 _NAME_ASK = re.compile(r"^(?:what(?:'s| is) my name|who am i|do you (?:know|remember) my name)\W*$", re.IGNORECASE)
 _PLACE_ATTRIBUTES = {"capital", "population", "area", "gdp", "president", "prime minister", "mayor",
                      "currency", "language", "flag", "king", "queen"}
+_DECLINE = re.compile(r"^(?:no+|nope|nah)\b[\s,!.]*(?P<rest>.*)$", re.IGNORECASE)
+# "for marks", "because...": a continuation of the conversation, not a topic to look up.
+_FRAGMENT_START = re.compile(r"^(?:for|to|with|about|because|since|as|of|in|on|at|by|from|and|but|or|so)\b",
+                             re.IGNORECASE)
+_SECOND_PERSON = re.compile(r"\b(?:you|your|yours|yourself|you're)\b")
 # Words that make a short message conversational rather than a topic to look up.
 _CONVERSATIONAL = {"yet", "maybe", "later", "now", "sure", "really", "whatever", "nothing", "something",
                    "anything", "idk", "hmm", "lol", "cool", "okay", "ok", "yeah", "yes", "no", "not", "never",
@@ -56,7 +61,8 @@ class Pegasus:
         self.config = config or Config()
         self.search = search or SearchManager(self.config)
         self.persona = persona or Persona(rng)
-        self.session = session or Session(self.config.history_limit, self.config.auto_search)
+        self.session = session or Session(self.config.history_limit, self.config.auto_search,
+                                          self.config.creator_name)
 
     # ------------------------------------------------------------------
     def handle(self, message: str) -> Response:
@@ -86,6 +92,15 @@ class Pegasus:
         session = self.session
         user = session.memory.recall("name", "")
         say = self.persona.say
+        previous_topic, session.self_topic = session.self_topic, None
+
+        # "no, I'm talking to you": decline the pending offer, then handle the rest.
+        declined = _DECLINE.match(text)
+        if session.offer and declined and declined.group("rest"):
+            session.offer = None
+            rest = detect_intent(declined.group("rest"))
+            session.self_topic = previous_topic
+            return self._handle_intent(rest.intent, rest.remainder)
 
         # 1. Explicit search requests: "search ...", "look up ...", "yes" after an offer.
         query = self._search_request(intent, text)
@@ -124,24 +139,26 @@ class Pegasus:
             return Response(say("name_recall", user=user) if user else say("name_unknown"))
 
         # 2. Talk about PEGASUS or about the user, and mode switches.
+        session.self_topic = previous_topic
         chat = smalltalk.reply(text, session, self.persona)
+        session.self_topic = chat.topic if chat else None
         if chat is not None:
             if chat.chat_mode is not None:
                 session.auto_search = not chat.chat_mode
             return Response(chat.text)
 
-        # 3. Questions: answer if auto-search is on, or if this follows up the last search;
-        #    otherwise offer to look it up (PEGASUS only searches when asked).
+        # 3. Questions about the world ("what is the...", "who wrote...", "when did...") are
+        #    requests for facts, so PEGASUS searches. Questions about PEGASUS himself were
+        #    already answered by small talk above and never reach this point.
         if intent == Intent.QUESTION:
-            if session.auto_search or self._is_search_followup(text):
-                return self._answer_question(text)
-            return self._offer(text)
+            return self._answer_question(text)
 
         # 4. Statements.
         words = tokenize(text)
         topical = [w for w in words if w not in _CONVERSATIONAL]
         looks_like_topic = (len(words) <= 5 and topical and content_terms(" ".join(topical))
-                            and not _VERBISH.search(text))
+                            and not _VERBISH.search(text) and not _FRAGMENT_START.match(text)
+                            and not _SECOND_PERSON.search(smalltalk.standardise(text)))
         if looks_like_topic and session.auto_search:
             return self._answer_question(text)
         reaction = smalltalk.react(text, session, self.persona)
@@ -167,15 +184,12 @@ class Pegasus:
             return last.text if last else ""
         return request
 
-    def _is_search_followup(self, text: str) -> bool:
-        """A question right after a search answer that refers back to it ("how tall is it?")."""
-        if not self.session.turns or self.session.turns[-1].kind != ResponseKind.ANSWER.value:
-            return False
-        resolution = resolve(text, self.session)
-        return bool(resolution.replacements) or resolution.followup
-
     def _offer(self, text: str) -> Response:
+        """Offer to search for a bare topic ("black holes") instead of searching unasked."""
         resolution = resolve(text, self.session)
+        if resolution.unresolved and not resolution.replacements:
+            # "do you know who they are?" with nothing to connect "they" to.
+            return Response(self.persona.say("no_subject"))
         query = resolution.text.rstrip("?.! ")
         self.session.offer = query
         response = Response(self.persona.say("offer_search", q=query))

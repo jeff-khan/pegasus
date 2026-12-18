@@ -104,3 +104,31 @@ def test_chat_mode_switches():
 def test_off_topic_sentence_is_not_shown_as_an_answer():
     # Mars has moons, but nothing here says how far the Moon is from Mars.
     assert make_bot().handle("how far is the moon from mars").kind == ResponseKind.UNKNOWN
+
+
+def test_jims_second_conversation_about_himself():
+    """Jim's transcript from 2026-12-18 20:14: none of these should be searches or empty filler."""
+    bot = make_bot(auto_search=False)
+    expect = [
+        ("do you know who your creator is", "Jim"),
+        ("no no", ""),
+        ("i was saying to you pegasus ai, do you(pegasus ai) know who is your creator", "Jim"),
+        ("do you know who they are", "Jim"),
+        ("heres \"they\" is your developers", "Jim"),
+        ("do you know why you pegasus ai was created", "purpose"),
+        ("youre a project", "project"),
+        ("for marks", "marks"),
+        ("no, im talking to you", ""),
+        ("you are a project", "project"),
+    ]
+    for line, phrase in expect:
+        r = bot.handle(line)
+        assert r.kind == ResponseKind.CHAT and not r.sources, line
+        assert "look up" not in r.text and "search for" not in r.text, (line, r.text)
+        assert phrase.lower() in r.text.lower(), (line, r.text)
+
+
+def test_you_statements():
+    bot = make_bot(auto_search=False)
+    assert "never listen" in bot.handle("you never listen").text
+    assert "?" in bot.handle("you are a mystery").text

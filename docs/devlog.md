@@ -71,3 +71,20 @@ being born" returned a sentence about the song "Make You Feel My Love".
   ELIZA-style reflections with pronoun swapping, topic reactions.
 * "I'm good, how about you" now answers both parts.
 * New tests: `tests/test_search_on_request.py`; 175 offline tests pass.
+
+## 2026-12-18: talking to him vs. searching (Jim's second live chat)
+
+Problems: "do you know who your creator is", "do you know who they are", "why were you created"
+got search offers; "they" (his developers) wasn't understood; "you are a project" and "for marks"
+got filler or offers; "what is the..." questions needed a "yes" before searching.
+
+* `smalltalk.py`: second-person detection (ignoring the "you" in "do you know..."), keyword groups
+  for questions about himself, a topic kept across turns with `_more` follow-up replies, replies to
+  "you are ..." and "you never ..." statements, "I'm talking to you" handling, "pegasus ai" and
+  brackets removed when standardising.
+* `config.py`: `creator_name = "Jim"`.
+* `engine.py`: questions about the world are searched directly; bare topics get an offer;
+  "no, ..." declines an offer and handles the rest; no offers for fragments ("for marks") or
+  anything addressed to "you"; offers with an unresolvable pronoun ask what it refers to.
+* `intent.py`: "no no" counts as "no".
+* Tests: Jim's transcript replayed in `test_smalltalk.py`; 183 offline tests pass.

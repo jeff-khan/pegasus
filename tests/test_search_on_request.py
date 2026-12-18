@@ -1,4 +1,9 @@
-"""PEGASUS's default: he chats, and only searches when asked."""
+"""PEGASUS's default: he chats, and searches when you ask for facts.
+
+Asking for facts = a search command ("search ...", "look for ...") or a question about the world
+("what is the ...", "who wrote ..."). Talk about PEGASUS, and statements, are conversation.
+A bare topic ("black holes") gets an offer first.
+"""
 
 import pytest
 
@@ -29,18 +34,37 @@ def test_not_search_requests(text):
     assert search_request(text) is None
 
 
-def test_question_gets_an_offer_then_yes_searches():
+def test_factual_question_is_searched_straight_away():
     bot = make_bot(auto_search=False)
-    offer = bot.handle("When was the Eiffel Tower built?")
+    answer = bot.handle("What is the capital of France?")
+    assert answer.kind == ResponseKind.ANSWER and "Paris" in answer.text
+    assert bot.handle("how tall is the Eiffel Tower?").kind == ResponseKind.ANSWER
+
+
+@pytest.mark.parametrize("line", ["look for the population of Germany", "can you search the capital of France",
+                                  "search when the Eiffel Tower was built", "what is the capital of France"])
+def test_jims_search_phrasings(line):
+    assert make_bot(auto_search=False).handle(line).kind == ResponseKind.ANSWER
+
+
+def test_questions_about_pegasus_are_not_searched():
+    bot = make_bot(auto_search=False)
+    for line in ["do you know who your creator is", "what is your purpose", "how do you feel"]:
+        r = bot.handle(line)
+        assert r.kind == ResponseKind.CHAT and not r.sources, line
+
+
+def test_bare_topic_gets_offer_then_yes_searches():
+    bot = make_bot(auto_search=False)
+    offer = bot.handle("black holes")
     assert offer.kind == ResponseKind.CHAT and not offer.sources
     assert "look up" in offer.text.lower() or "search" in offer.text.lower()
-    answer = bot.handle("yes")
-    assert answer.kind == ResponseKind.ANSWER and "1887" in answer.text
+    assert bot.handle("yes").kind == ResponseKind.ANSWER
 
 
 def test_offer_can_be_declined():
     bot = make_bot(auto_search=False)
-    bot.handle("who founded Tesla?")
+    bot.handle("photosynthesis")
     assert bot.handle("no").kind == ResponseKind.CHAT
     assert bot.session.offer is None
     assert bot.handle("yes").kind == ResponseKind.CHAT        # nothing left to search
@@ -48,31 +72,26 @@ def test_offer_can_be_declined():
 
 def test_explicit_search_and_follow_up():
     bot = make_bot(auto_search=False)
-    first = bot.handle("search when the Eiffel Tower was built")
-    assert first.kind == ResponseKind.ANSWER
-    # A follow-up right after a search answer continues the research without asking again.
+    assert bot.handle("search when the Eiffel Tower was built").kind == ResponseKind.ANSWER
     tall = bot.handle("how tall is it?")
     assert tall.kind == ResponseKind.ANSWER and "330 metres" in tall.text
 
 
 def test_search_without_query_asks_what_for():
     bot = make_bot(auto_search=False)
-    assert "what" in bot.handle("ok search").text.lower()
+    assert "what" in bot.handle("can you search").text.lower()
     assert bot.handle("black holes").kind == ResponseKind.ANSWER
 
 
 def test_look_it_up_uses_offer():
     bot = make_bot(auto_search=False)
-    bot.handle("what is a black hole?")
+    bot.handle("black holes")
     assert bot.handle("look it up").kind == ResponseKind.ANSWER
 
 
-def test_offer_resolves_pronouns_from_context():
-    bot = make_bot(auto_search=False)
-    bot.handle("search the capital of France")
-    bot.handle("cool")                                        # conversation in between
-    offer = bot.handle("what is its population?")
-    assert "population of France" in offer.text
+def test_pronoun_with_nothing_to_refer_to():
+    r = make_bot(auto_search=False).handle("do you know who they are")
+    assert r.kind != ResponseKind.ANSWER and not r.sources
 
 
 def test_statements_get_conversation_not_search():

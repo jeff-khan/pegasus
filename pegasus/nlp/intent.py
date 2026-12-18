@@ -72,7 +72,7 @@ _RULES: list[tuple[Intent, re.Pattern[str]]] = [
                       r"make me laugh|know any jokes|another joke|joke)\W*$")),
     (Intent.AFFIRM, _rx(r"^(?:yes|yeah|yep|yup|sure|ok|okay|correct|right|exactly|"
                         r"that'?s right|indeed|of course)\W*$")),
-    (Intent.DENY, _rx(r"^(?:no|nope|nah|not really|wrong|that'?s wrong|incorrect)\W*$")),
+    (Intent.DENY, _rx(r"^(?:no+|nope|nah|not really|wrong|that'?s wrong|incorrect)(?:[\s,!.]+(?:no+|nope|nah))*\W*$")),
     (Intent.PRAISE, _rx(r"^(?:(?:that'?s |you(?:'re| are) )?(?:great|awesome|amazing|cool|nice|"
                         r"perfect|brilliant|helpful|smart|good job|well done)(?: job)?\W*)$")),
     (Intent.COMPLAINT, _rx(r"^(?:(?:that'?s |you(?:'re| are) )?(?:useless|dumb|stupid|"

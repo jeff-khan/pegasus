@@ -124,7 +124,7 @@ def guess_kind(sentence: str) -> EntityKind:
 class Session:
     """Holds everything PEGASUS remembers during one run."""
 
-    def __init__(self, history_limit: int = 50, auto_search: bool = False) -> None:
+    def __init__(self, history_limit: int = 50, auto_search: bool = False, creator_name: str = "") -> None:
         self.turns: deque[Turn] = deque(maxlen=history_limit)
         self.mentions: list[Mention] = []
         self.last_question: ParsedQuestion | None = None
@@ -134,6 +134,8 @@ class Session:
         self.auto_search = auto_search
         self.offer: str | None = None          # a search PEGASUS offered, waiting for "yes"
         self.awaiting_query = False            # user said "search" without saying what
+        self.self_topic: str | None = None     # last small-talk topic about PEGASUS ("self_creator")
+        self.creator_name = creator_name       # who built PEGASUS (Config.creator_name)
         self.turn_count = 0
 
     # -- mentions ------------------------------------------------------------
@@ -179,4 +181,4 @@ class Session:
 
     def reset(self) -> None:
         """Forget the whole conversation (the ``/reset`` command)."""
-        self.__init__(self.turns.maxlen or 50, self.auto_search)
+        self.__init__(self.turns.maxlen or 50, self.auto_search, self.creator_name)

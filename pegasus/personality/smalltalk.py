@@ -26,6 +26,7 @@ if TYPE_CHECKING:
 class SmallTalk:
     text: str
     chat_mode: bool | None = None     # True = stop searching, False = searching allowed again
+    topic: str | None = None          # what this exchange was about, for follow-ups ("who are they?")
 
 
 # Informal spellings -> standard forms, so one pattern covers both.
@@ -34,6 +35,7 @@ _INFORMAL = [
     (r"\bwont\b", "won't"), (r"\bur\b", "your"), (r"\bu\b", "you"), (r"\bwanna\b", "want to"),
     (r"\bgonna\b", "going to"), (r"\bya\b", "you"), (r"\bthats\b", "that's"), (r"\bdidnt\b", "didn't"),
     (r"\bive\b", "i've"), (r"\byoure\b", "you're"), (r"\bpls\b", "please"),
+    (r"\bheres\b", "here's"), (r"\bwhos\b", "who's"), (r"\bu r\b", "you are"), (r"\bisnt\b", "isn't"),
 ]
 
 
@@ -42,7 +44,9 @@ def standardise(text: str) -> str:
     t = text.lower().strip()
     for pattern, replacement in _INFORMAL:
         t = re.sub(pattern, replacement, t)
-    t = re.sub(r"\b(?:bro|dude|man|mate|pegasus)\b,?", " ", t)
+    t = re.sub(r"[()\[\]\"]", " ", t)
+    t = re.sub(r"\bpegasus(?: ai| bot)?\b,?", " ", t)
+    t = re.sub(r"\b(?:bro|dude|man|mate)\b,?", " ", t)
     t = re.sub(r"\s+", " ", t).strip(" ,.!?")
     return t
 
@@ -90,7 +94,6 @@ OPINION = _rx(r"^what do you think (?:about|of) (?P<x>.+)$|^what's your (?:opini
 # A question to "you" that is really a request for information: leave those to search.
 INFO_REQUEST = _rx(r"^(?:can|could|would|will) you (?:please )?(?:tell|explain|find|search|look|show|give|define|"
                    r"describe|help)|^do you know\b|^have you heard (?:of|about)|^what do you know about")
-GENERIC_SELF = _rx(r"\byou(?:rself|r)?\b")
 
 # Things the user says about themselves.
 CREATOR = _rx(r"^i(?:'m| am) (?:your|the one who) (?:creator|maker|developer|programmer|builder|dad|father|"
@@ -152,15 +155,30 @@ def reply(text: str, session: "Session", persona: "Persona") -> SmallTalk | None
         return SmallTalk(say("ack"))
 
     # --- about PEGASUS -----------------------------------------------------
-    if INFO_REQUEST.search(t):
+    topic = session.self_topic
+    # "do you know when the war ended": the "you" belongs to the request, not the topic.
+    rest = INFO_REQUEST.sub("", t)
+    second_person = bool(SECOND_PERSON.search(rest))
+    key = self_topic(t) if second_person else None
+
+    # Follow-ups to the last exchange about PEGASUS: "who are they?", "why?", "for marks".
+    if topic and f"{topic}_more" in persona.templates and (key == topic or (key is None and _is_followup(t))):
+        return SmallTalk(say(f"{topic}_more", name=name, creator=_creator(session)), topic=topic)
+
+    if rest != t and not second_person:
         return None
-    for pattern, key in SELF_RULES:
-        if pattern.search(t):
-            if key == "self_creator":
-                creator = session.memory.recall("creator", "")
-                if creator:
-                    return SmallTalk(say("self_creator_user", name=name))
-            return SmallTalk(say(key, name=name))
+
+    m = YOU_ARE.match(t)
+    if m:
+        return _about_you_are(m.group("x"), session, persona)
+    m = YOU_VERB.match(t)
+    if m:
+        return SmallTalk(say("you_verb", x=reflect(m.group("x"))), topic="self_generic")
+
+    if key:
+        if key == "self_creator" and session.memory.recall("creator", ""):
+            return SmallTalk(say("self_creator_user", name=name), topic=key)
+        return SmallTalk(say(key, name=name, creator=_creator(session)), topic=key)
     m = FAVORITE.search(t)
     if m:
         return SmallTalk(say("self_favorite", x=m.group("x").strip()))
@@ -170,11 +188,107 @@ def reply(text: str, session: "Session", persona: "Persona") -> SmallTalk | None
     m = OPINION.match(t)
     if m:
         return SmallTalk(say("self_opinion", x=(m.group("x") or m.group("y")).strip()))
-    # Any other question addressed to "you" ("do you ever wonder...?").
-    if GENERIC_SELF.search(t) and re.match(r"^(?:do|did|are|were|can|could|would|will|have|how|what|why|"
-                                           r"when|where|who|is)\b", t):
-        return SmallTalk(say("self_generic", name=name))
+    if second_person and TALKING_TO_YOU.search(t):
+        return SmallTalk(say("talking_to_me", name=name))
+    # Any other question or remark addressed to "you" is about PEGASUS: never a search.
+    if second_person:
+        return SmallTalk(say("self_generic", name=name), topic="self_generic")
     return None
+
+
+# ---------------------------------------------------------------------------
+# Helpers for talk about PEGASUS
+# ---------------------------------------------------------------------------
+
+SECOND_PERSON = _rx(r"\b(?:you|your|yours|yourself|you're|you've|you'll|you'd)\b")
+TALKING_TO_YOU = _rx(r"(?:talking|speaking|saying (?:it |this |that )?|asking|referring) to you|"
+                     r"(?:i mean|i meant|i'm asking) you|not (?:a )?search")
+YOU_ARE = _rx(r"^(?:but |so |well |no,? |yes,? )?(?:you're|you are|you r) (?:just |only |really |so |such )?"
+              r"(?:a |an |the |my )?(?P<x>[a-z][a-z' \-]{0,60})$")
+YOU_VERB = _rx(r"^(?:but |so )?you (?P<x>(?:don't|can't|never|always|didn't|keep|should|need to|have to|must|"
+               r"won't|seem|sound|look) .+)$")
+
+# Keyword groups used when a message mentions "you": checked in order.
+_SELF_KEYWORDS: list[tuple[str, re.Pattern[str]]] = [
+    ("self_purpose", _rx(r"\bwhy\b.*\b(?:created|made|built|exist|born|programmed|developed)\b|"
+                         r"\b(?:purpose|goal|mission|point of you|reason you|what are you for|what do you do|"
+                         r"what were you made for|what were you created for)\b")),
+    ("self_creator", _rx(r"\b(?:creator|creators|developer|developers|maker|makers|programmer|author|owner|"
+                         r"father|dad|mother|mom|parents?|inventor)\b|\bwho\b.*\b(?:made|created|built|"
+                         r"programmed|coded|developed|wrote|designed|owns)\b")),
+    ("self_born", _rx(r"\b(?:born|birthday|how old|your age|when were you (?:made|created|built))\b")),
+    ("self_feelings", _rx(r"\b(?:feel|feeling|feelings|emotions?|happy|sad|lonely|bored|angry|scared|alive|"
+                          r"conscious|sentient|self.aware|love|hurt)\b")),
+    ("self_nature", _rx(r"\b(?:ai|robot|bot|machine|program|computer|chatgpt|human|person|llm|smart|"
+                        r"intelligent|how do you work|made of|real)\b")),
+    ("self_where", _rx(r"\bwhere\b.*\b(?:live|from|are you|come from|located)\b")),
+    ("self_body", _rx(r"\b(?:sleep|eat|dream|breathe|body)\b")),
+    ("self_memory", _rx(r"\b(?:remember|memory|forget|learn)\b")),
+    ("self_friend", _rx(r"\b(?:friend|friends|like me|love me)\b")),
+    ("self_project", _rx(r"\b(?:project|assignment|coursework|marks|grade|graded|university|college|school)\b")),
+    ("self_name", _rx(r"\b(?:name|called|named)\b")),
+]
+
+POSITIVE_WORDS = {"cool", "smart", "great", "awesome", "nice", "good", "funny", "amazing", "helpful", "best",
+                  "the best", "clever", "fast", "brilliant", "kind", "sweet", "fun", "interesting", "genius"}
+NEGATIVE_WORDS = {"dumb", "stupid", "useless", "bad", "slow", "boring", "annoying", "wrong", "weird",
+                  "broken", "rubbish", "terrible", "idiot", "confusing", "repetitive"}
+
+
+def self_topic(t: str) -> str | None:
+    """Which question-about-PEGASUS template fits ``t`` (already standardised)?"""
+    for pattern, key in SELF_RULES:
+        if pattern.search(t):
+            return key
+    for key, pattern in _SELF_KEYWORDS:
+        if pattern.search(t):
+            return key
+    return None
+
+
+def _creator(session: "Session") -> str:
+    """Who built PEGASUS: from config (``Config.creator_name``) or what the user said this session."""
+    return session.memory.recall("creator", "") or session.creator_name or "my developer"
+
+
+_FOLLOWUP_START = _rx(r"^(?:and |so |but |ok |okay )?(?:why|how|really|seriously|tell me more|what else|who|"
+                      r"what|when|where|is that|are they|do you know)\b")
+_FOLLOWUP_PRONOUN = _rx(r"\b(?:they|them|their|he|him|his|she|her|it|that|this|those|these)\b")
+
+
+_FOLLOWUP_FILLER = {"know", "tell", "more", "really", "seriously", "else", "here's", "mean", "say"}
+
+
+def _is_followup(t: str) -> bool:
+    """A short message that continues the last topic: "who are they?", "why?", "tell me more".
+
+    It must not bring in a new subject: "do you know when the Eiffel Tower was built" has
+    several content words, so it is a new question, not a follow-up.
+    """
+    if len(t.split()) > 9:
+        return False
+    from pegasus.nlp.text import STOPWORDS
+    content = [w for w in re.findall(r"[a-z']+", t) if w not in STOPWORDS and w not in _FOLLOWUP_FILLER]
+    if len(content) > 1:
+        return False
+    return bool(_FOLLOWUP_START.match(t) or _FOLLOWUP_PRONOUN.search(t)
+                or re.match(r"^(?:for|to|with|about|because|since|as) ", t))
+
+
+def _about_you_are(x: str, session: "Session", persona: "Persona") -> SmallTalk:
+    """Replies to "you are ..." statements."""
+    x = x.strip()
+    words = set(x.split())
+    say = persona.say
+    creator = _creator(session)
+    if words & NEGATIVE_WORDS:
+        return SmallTalk(say("you_are_negative", x=x), topic="self_generic")
+    if words & POSITIVE_WORDS or x in POSITIVE_WORDS:
+        return SmallTalk(say("you_are_positive", x=x), topic="self_generic")
+    key = self_topic(x)
+    if key in ("self_project", "self_nature"):
+        return SmallTalk(say(key, creator=creator, name=session.memory.recall("name", "")), topic=key)
+    return SmallTalk(say("you_are_generic", x=reflect(x).replace("I ", "I ")), topic="self_generic")
 
 
 # ---------------------------------------------------------------------------
@@ -255,6 +369,7 @@ REFLECTIONS: list[tuple[re.Pattern[str], str]] = [
 
 # Keyword -> reaction template key. The first keyword found wins.
 TOPIC_REACTIONS: list[tuple[set[str], str]] = [
+    ({"marks", "grade", "grades", "graded", "coursework"}, "react_project"),
     ({"exam", "exams", "test", "school", "college", "university", "homework", "assignment", "class",
       "lecture", "semester", "study", "studying"}, "react_study"),
     ({"job", "work", "boss", "office", "shift", "career", "interview"}, "react_work"),
