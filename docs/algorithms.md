@@ -164,10 +164,18 @@ billion kg of hydrogen)". "600 billion kg" is a mass, but not *the Sun's* mass. 
 families where this happens (mass, length, area, temperature, speed, volume, energy) the scorer
 builds a set of *anchor words* from the question (`scorer.value_anchors`: "mass" →
 mass/weight/weighs..., "tall" → tall/height/high/stands...) and the value only counts if it
-starts at most 7 words after an anchor ("the mass of the Sun is 1.989 × 10^30 kg") or ends at most
-4 words before one ("330 metres (1,083 ft) tall"). Words joined by a dash ("mass–energy") count
+starts at most 10 words after an anchor ("the mass of the Sun is 1.989 × 10^30 kg") or ends at most
+5 words before one ("330 metres (1,083 ft) tall"). Words joined by a dash ("mass–energy") count
 as one different word. A figure of the right unit that is *not* near an anchor gets type score
-0.4 (and the 0.45 penalty), so it falls under the answer threshold.
+0.4 (and the 0.45 penalty), so it falls under the answer threshold. A figure followed by "per
+second / a year..." is a rate and never counts.
+
+**Where the figure is found.** Wikipedia's plain-text "Sun" article has no kg figure (it is in the
+info box, which the API leaves out). So for "the X of Y" questions the search manager also
+searches Wikipedia for the whole phrase ("mass of the sun"), which finds "Solar mass", and reads
+its top article (`SearchManager._attribute_article`). Wikipedia links among the web results are
+read through the API too, instead of being skipped. In ranking, a subject word counts as present
+when a related form appears ("Sun" ↔ "solar", "Moon" ↔ "lunar").
 
 ## 7. Reference resolution (`context/resolver.py`)
 

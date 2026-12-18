@@ -43,6 +43,8 @@ pytest -m live --live     # real-internet checks (Wikipedia, web search, three r
 | 2026-12-18 | Linux, Python 3.13.18 (exponents and number agreement) | **197 passed** | not runnable here |
 | 2026-12-18 | Jim's PC, manual chat | | "whats the mass of the sun" picked a fusion sentence ("600 billion kg of hydrogen"), and answers were too long |
 | 2026-12-18 | Linux, Python 3.13.18 (figure near the attribute word, short answers, "more") | **209 passed** | not runnable here |
+| 2026-12-18 | Jim's PC, manual chat | | Too strict: "whats the mass of the sun" said no exact figure; only Wikipedia "Sun" was read |
+| 2026-12-18 | Linux, Python 3.13.18 (Wikipedia lookup for "mass of the sun", solar ↔ Sun) | **213 passed** | not runnable here; new live test `test_live_sun_mass_is_short_and_right` |
 
 **Live status.** The first live run on Jim's Windows PC showed Wikipedia and the full question
 pipeline working, but general web search returned nothing (ddgs also warned that its Bing engine

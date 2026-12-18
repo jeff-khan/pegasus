@@ -37,3 +37,10 @@ def test_live_answers(question, expected):
     response = Pegasus().handle(question)
     assert response.kind == ResponseKind.ANSWER, response.text
     assert expected in response.text
+
+
+def test_live_sun_mass_is_short_and_right():
+    response = Pegasus().handle("whats the mass of the sun")
+    assert response.kind == ResponseKind.ANSWER, response.text
+    assert "10^30" in response.text and "kg" in response.text, response.text
+    assert "\n" not in response.text and len(response.text.split()) < 25, response.text

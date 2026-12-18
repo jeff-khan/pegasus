@@ -120,3 +120,30 @@ def test_how_much_does_it_weigh_is_a_mass_question():
     assert q.unit_family == "mass" and q.predicate == "weigh" and q.entity == "Moon"
     assert make_bot().handle("how much does the Moon weigh").text == \
         "The Moon has a mass of about 7.342×10^22 kg. [1]"
+
+
+# --- Jim's live run after the first fix: too strict ------------------------------------------
+
+def test_sun_mass_found_in_the_solar_mass_article():
+    """Wikipedia's "Sun" text has no kg figure; the "Solar mass" article does. PEGASUS also looks
+    up "mass of the sun" on Wikipedia, and treats "solar" as a form of "Sun"."""
+    bot = make_bot()
+    response = bot.handle("whats the mass of the sun")
+    assert response.text == "The mass of the Sun is about 2×10^30 kg. [1]"
+    assert response.sources[0].title == "Solar mass"
+    assert "mass of the sun" in bot.search.wikipedia.lookups
+
+
+def test_rates_are_not_amounts():
+    assert number_near_word("Its mass loss is 4 million tonnes per second.", "mass", MASS) == ""
+
+
+def test_unknown_reply_does_not_repeat_itself():
+    from pegasus.personality.persona import TEMPLATES
+    assert not any("looked:" in t for t in TEMPLATES["unknown_unit"])
+
+
+def test_wikipedia_links_from_web_results_are_read_through_the_api():
+    from pegasus.search.manager import _wiki_title
+    assert _wiki_title("https://en.wikipedia.org/wiki/Solar_mass") == "Solar mass"
+    assert _wiki_title("https://en.wikipedia.org/wiki/Caf%C3%A9") == "Café"

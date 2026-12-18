@@ -20,7 +20,9 @@ from dataclasses import dataclass, field
 
 from pegasus.config import Config
 from pegasus.errors import FetchError, NetworkError, PegasusError, SearchError
-from pegasus.nlp.question import ParsedQuestion
+from urllib.parse import unquote, urlparse
+
+from pegasus.nlp.question import AnswerType, ParsedQuestion
 from pegasus.search.base import Document, SearchResult, canonical_url, domain_of
 from pegasus.search.extractor import extract_document
 from pegasus.search.fetcher import PageFetcher
@@ -80,6 +82,8 @@ class SearchManager:
                 evidence.errors.append(f"Wikipedia: {exc}")
             except PegasusError as exc:
                 evidence.errors.append(f"Wikipedia: {exc}")
+            else:
+                self._attribute_article(question, evidence)
 
         # 2. Web search ---------------------------------------------------
         if self.config.use_web:
@@ -105,10 +109,11 @@ class SearchManager:
             key = canonical_url(result.url)
             if key in seen or PageFetcher.should_skip(result.url):
                 continue
-            # The Wikipedia article was already read through the API.
-            if domain_of(result.url).endswith("wikipedia.org") and evidence.documents:
-                continue
             seen.add(key)
+            # Other Wikipedia articles are read through the API (cleaner text, and polite).
+            if domain_of(result.url).endswith("wikipedia.org") and self.config.use_wikipedia:
+                self._add_wiki_article(_wiki_title(result.url), evidence)
+                continue
             to_fetch.append(result)
             if len(to_fetch) >= self.config.pages_to_read:
                 break
@@ -122,6 +127,41 @@ class SearchManager:
                     url=result.url, title=result.title, paragraphs=[result.snippet],
                     provider=result.provider, rank=result.rank, is_snippet=True))
         return evidence
+
+    def _attribute_article(self, question: ParsedQuestion, evidence: Evidence) -> None:
+        """For "the mass of the Sun", also read Wikipedia's best article for that whole phrase.
+
+        The topic article ("Sun") often gives the figure only in its info box, which the API's
+        plain text leaves out, while a dedicated article ("Solar mass") states it in its first
+        sentence.
+        """
+        if not question.attribute or question.answer_type not in (
+                AnswerType.NUMBER, AnswerType.DATE, AnswerType.PERSON, AnswerType.PLACE):
+            return
+        phrase = question.subject.strip()
+        if phrase.lower().startswith("the "):
+            phrase = phrase[4:]
+        if " " not in phrase:
+            return
+        try:
+            hits = self.wikipedia.search(phrase, 3)
+        except PegasusError as exc:
+            evidence.errors.append(f"Wikipedia ({phrase}): {exc}")
+            return
+        if hits:
+            self._add_wiki_article(hits[0].title, evidence)
+
+    def _add_wiki_article(self, title: str, evidence: Evidence) -> None:
+        if not title or any(d.title.lower() == title.lower() for d in evidence.documents):
+            return
+        try:
+            doc, is_disambiguation = self.wikipedia.fetch_article(title)
+        except PegasusError as exc:
+            evidence.errors.append(f"Wikipedia ({title}): {exc}")
+            return
+        if doc is not None and not is_disambiguation and doc.paragraphs and \
+                not any(canonical_url(d.url) == canonical_url(doc.url) for d in evidence.documents):
+            evidence.documents.append(doc)
 
     def _fetch_one(self, result: SearchResult) -> Document:
         html = self.fetcher.fetch(result.url)
@@ -148,3 +188,12 @@ class SearchManager:
                 if doc.paragraphs:
                     documents.append(doc)
         return documents
+
+
+def _wiki_title(url: str) -> str:
+    """"https://en.wikipedia.org/wiki/Solar_mass" -> "Solar mass"."""
+    path = urlparse(url).path
+    if not path.startswith("/wiki/"):
+        return ""
+    return unquote(path[len("/wiki/"):]).replace("_", " ")
+

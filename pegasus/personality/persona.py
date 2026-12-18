@@ -112,7 +112,7 @@ TEMPLATES: dict[str, list[str]] = {
     ],
     "unknown_unit": [
         "I looked, but my sources don't give the exact figure {what}, and I won't guess it.",
-        "My sources mention it, but none of them gives the exact number {what}. Here's where I looked:",
+        "My sources mention it, but none of them gives the exact number {what}.",
     ],
     "no_subject": [
         "I'm not sure what you're referring to. Could you name it?",

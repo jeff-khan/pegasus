@@ -40,7 +40,7 @@ VALUE_WEIGHTS = {"bm25": 0.30, "coverage": 0.22, "type": 0.28, "predicate": 0.12
 # Query expansion: related words a source may use instead of the user's word.
 # ("How many moons does Mars have?" -> a page says "two natural satellites".)
 RELATED_TERMS: dict[str, tuple[str, ...]] = {
-    "moon": ("satellite",), "moons": ("satellites",), "tall": ("height", "metres", "feet"),
+    "moon": ("satellite", "lunar"), "moons": ("satellites",), "sun": ("solar",), "tall": ("height", "metres", "feet"),
     "high": ("height", "elevation"), "old": ("age", "born"), "far": ("distance",),
     "big": ("size", "area"), "large": ("size", "area"), "long": ("length",), "heavy": ("weight", "mass"), "weigh": ("weight", "mass"),
     "founded": ("established", "incorporated", "founder"), "wrote": ("author", "written"),
@@ -161,6 +161,11 @@ ANCHOR_WORDS: dict[str, tuple[str, ...]] = {
     "hot": ("hot", "temperature"), "cold": ("cold", "temperature"),
     "fast": ("fast", "speed", "speeds", "velocity"), "speed": ("fast", "speed", "speeds", "velocity"),
 }
+
+
+def title_terms_of(c: "Candidate") -> set[str]:
+    """Content terms of the candidate's page title, e.g. {"solar", "mass"}."""
+    return set(content_terms(c.document.title))
 
 
 def value_anchors(q: ParsedQuestion) -> set[str]:
@@ -300,7 +305,10 @@ def rank(question: ParsedQuestion, documents: list[Document], config: Config) ->
 
     for c, bm in zip(candidates, raw):
         terms = set(c.terms)
-        coverage = len(terms & subject_terms) / len(subject_terms) if subject_terms else 0.0
+        # A subject word counts if it or a related form appears ("Sun" / "solar").
+        present = terms | title_terms_of(c)
+        covered = sum(1 for t in subject_terms if t in present or related_stems.get(t, set()) & present)
+        coverage = covered / len(subject_terms) if subject_terms else 0.0
         # Sentences in an article *about* the subject often say "It" instead of the name.
         title_terms = set(content_terms(c.document.title))
         if subject_terms and subject_terms <= title_terms:

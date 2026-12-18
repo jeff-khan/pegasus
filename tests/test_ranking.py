@@ -107,9 +107,14 @@ def test_unit_helpers():
 
 
 def test_percentage_is_not_a_mass():
+    # The Sun article only offers "99.86% of the mass"; the answer must come from "Solar mass".
     r = make_bot().handle("mass of the sun in kilograms?")
-    assert r.kind == RK.UNKNOWN
-    assert "99.86%" not in r.text and "kilograms" in r.text
+    assert "99.86%" not in r.text and r.text.startswith("The mass of the Sun is about 2×10^30 kg.")
+    q = parse_question("mass of the sun in kilograms?")
+    sun_only = doc("https://en.wikipedia.org/wiki/Sun", "Sun",
+                   "The Sun is a G-type star that makes up about 99.86% of the mass of the Solar System.")
+    response = compose_answer(q, rank(q, [sun_only], Config()), Config(), Persona(random.Random(0)))
+    assert response.kind == RK.UNKNOWN and "kilograms" in response.text
 
 
 def test_mass_with_kg_is_an_answer():

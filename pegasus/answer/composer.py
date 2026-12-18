@@ -141,7 +141,7 @@ def _display(phrase: str, sentence: str) -> str:
     return " ".join(words)
 
 
-def lead_line(question: ParsedQuestion, top: Candidate) -> str:
+def lead_line(question: ParsedQuestion, top: Candidate, context: str = "") -> str:
     """One short line stating the figure a source gives, or "" if no template fits.
 
     Only the *wording* is ours ("The mass of the Sun is about ..."); the figure is copied
@@ -150,7 +150,7 @@ def lead_line(question: ParsedQuestion, top: Candidate) -> str:
     if question.answer_type != AnswerType.NUMBER or not question.unit_family or not top.value:
         return ""
     value = top.value
-    where = f"{top.text} {top.document.title}"        # where to look up the subject's capitals
+    where = f"{top.text} {top.document.title} {context}"   # where to look up the subject's capitals
     subject = question.subject.strip()
     attribute = question.attribute.strip().lower()
     if attribute and re.match(rf"(?:the\s+)?{re.escape(attribute)}\s+of\s+", subject, re.IGNORECASE):
@@ -236,12 +236,13 @@ def compose_answer(question: ParsedQuestion, ranked: list[Candidate], config: Co
                             confidence=ranked[0].score if ranked else 0.0)
         # Point to the closest sources so the user can look for themselves.
         seen: set[str] = set()
-        for c in ranked[:10]:
-            if c.url not in seen and not c.document.is_snippet:
-                seen.add(c.url)
-                response.sources.append(Source(len(response.sources) + 1, c.document.title, c.url))
-            if len(response.sources) == 2:
-                break
+        for want_snippets in (False, True):          # full pages first, then search results
+            for c in ranked[:15]:
+                if len(response.sources) == 2:
+                    break
+                if c.url not in seen and c.document.is_snippet == want_snippets:
+                    seen.add(c.url)
+                    response.sources.append(Source(len(response.sources) + 1, c.document.title, c.url))
         return response
 
     chosen = select_sentences(question, ranked, config)
@@ -256,7 +257,7 @@ def compose_answer(question: ParsedQuestion, ranked: list[Candidate], config: Co
             sources.append(Source(numbers[c.url], c.document.title, c.url))
         return numbers[c.url]
 
-    lead = lead_line(question, chosen[0])
+    lead = lead_line(question, chosen[0], " ".join(c.text for c in ranked[:10]))
     key_terms = set(chosen[0].terms)
     if lead:
         text = f"{lead} [{number_for(chosen[0])}]"

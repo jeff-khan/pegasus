@@ -89,10 +89,12 @@ def number_with_unit(sentence: str, family: str) -> str:
     return ""
 
 
+_RATE_AFTER = re.compile(r"\s*(?:per|a|an|each|every)\s+(?:second|minute|hour|day|week|month|year)s?\b",
+                         re.IGNORECASE)
 _WORD_RE = re.compile(r"[\w'’]+(?:[-–—][\w]+)*")
 
 
-def number_near_word(sentence: str, family: str, anchors: set[str], after: int = 7, before: int = 3) -> str:
+def number_near_word(sentence: str, family: str, anchors: set[str], after: int = 10, before: int = 5) -> str:
     """The first "<number> <unit>" of ``family`` that sits close to one of the ``anchors``.
 
     "The mass of the Sun is 1.989 × 10^30 kg" -> "1.989 × 10^30 kg" (the value comes a few words
@@ -109,6 +111,8 @@ def number_near_word(sentence: str, family: str, anchors: set[str], after: int =
     if not anchor_positions:
         return ""
     for m in rx.finditer(sentence):
+        if _RATE_AFTER.match(sentence, m.end()):
+            continue                            # "4 million tonnes per second" is a rate
         first = sum(1 for start, _ in words if start < m.start())   # index of the value's first word
         last = sum(1 for start, _ in words if start < m.end())      # index just past the value
         for a in anchor_positions:

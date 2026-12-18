@@ -132,3 +132,19 @@ kg/s (which requires 600 billion kg of hydrogen)..."), plus "i didnt ask for THI
 * "how much does the Moon weigh" is now understood as a mass question.
 * 209 offline tests pass (new `tests/test_short_answers.py`).
 
+## 2026-12-18: the Sun's mass, found again
+
+Jim's live run of the previous change: "My sources mention it, but none of them gives the exact
+number for the mass", with only Wikipedia's "Sun" listed. Causes:
+* Wikipedia's "Sun" text has no kg figure (it's in the info box), and Wikipedia links in the web
+  results were skipped whenever a Wikipedia article had already been read, so "Solar mass" never
+  got read.
+* "The solar mass ... equal to approximately 2×10^30 kg" doesn't contain the word "Sun", so it
+  failed the on-topic checks.
+
+Fixes: Wikipedia is also searched for the whole phrase ("mass of the sun" → "Solar mass");
+Wikipedia links from web results are read through the API; "solar" counts as "Sun" (and "lunar"
+as "Moon"); figures may sit up to 10 words after "mass"; "per second" figures are rates; the
+"no exact figure" reply no longer says "Here's where I looked:" twice, and lists search results
+when no full page was read. 213 offline tests pass; new live test for this question.
+

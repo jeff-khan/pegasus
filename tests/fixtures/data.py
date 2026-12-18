@@ -88,6 +88,11 @@ ARTICLES: dict[str, tuple[list[str], bool]] = {
         "as energy, so the Sun releases energy at the mass–energy conversion rate of 4.26 billion kg/s "
         "(which requires 600 billion kg of hydrogen), for 384.6 yottawatts.",
     ], False),
+    "Solar mass": ([
+        "The solar mass (M☉) is a frequently used unit of mass in astronomy, equal to approximately "
+        "2×1030 kg (2 nonillion kilograms in US short scale). It is approximately equal to the mass "
+        "of the Sun.",
+    ], False),
     "Moon": ([
         "The Moon is Earth's only natural satellite. It orbits at an average distance of 384,400 km "
         "(238,900 mi), about 30 times the diameter of Earth.",
@@ -105,6 +110,7 @@ REDIRECTS = {
     "black holes": "Black hole",
     "a black hole": "Black hole",
     "eiffel tower": "Eiffel Tower",
+    "mass of the sun": "Solar mass",      # Wikipedia search ranks "Solar mass" first
 }
 
 WEB_RESULTS: dict[str, list[tuple[str, str, str]]] = {
