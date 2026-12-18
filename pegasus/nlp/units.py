@@ -43,7 +43,8 @@ ATTRIBUTE_FAMILIES: dict[str, str] = {
 
 # A number: "1,234", "3.5", "1.989 × 10^30", "1.989×1030" (Wikipedia plain text loses superscripts),
 # optionally with "million"/"billion" or a currency sign in front.
-NUMBER = (r"(?:[$€£]\s?)?\d[\d,]*(?:\.\d+)?(?:\s?(?:×|x|\*)\s?10\s?\^?\s?[-−⁻]?[\d⁰¹²³⁴⁵⁶⁷⁸⁹]{1,3})?"
+# Decimals may be grouped with spaces, as in "1.988 416" (common in scientific writing).
+NUMBER = (r"(?:[$€£]\s?)?\d[\d,]*(?:\.\d+(?: \d{3})*)?(?:\s?(?:×|x|\*|·)\s?10\s?\^?\s?[-−⁻]?[\d⁰¹²³⁴⁵⁶⁷⁸⁹]{1,3})?"
           r"(?:\s?(?:million|billion|trillion|thousand))?")
 
 
@@ -86,3 +87,32 @@ def number_with_unit(sentence: str, family: str) -> str:
         if bare:
             return bare.group(0).strip()
     return ""
+
+
+_SUPERSCRIPTS = str.maketrans("⁰¹²³⁴⁵⁶⁷⁸⁹⁻", "0123456789-")
+_MULTIPLIERS = {"thousand": 1e3, "million": 1e6, "billion": 1e9, "trillion": 1e12}
+
+
+def restore_exponents(text: str) -> str:
+    """Put back powers of ten lost in plain text: "1.99 × 1030 kg" -> "1.99 × 10^30 kg"."""
+    return re.sub(r"([×·]|\bx)(\s?)10\s?([1-9]\d?)\b", r"\1\g<2>10^\3", text)
+
+
+def numeric_value(text: str) -> float | None:
+    """Turn "1.988 416 × 10^30 kg" or "68.4 million" into a float (None if no number)."""
+    text = text.translate(_SUPERSCRIPTS)
+    m = re.search(r"\d[\d,]*(?:\.\d+(?: \d{3})*)?", text)
+    if not m:
+        return None
+    try:
+        value = float(m.group(0).replace(",", "").replace(" ", ""))
+    except ValueError:
+        return None
+    rest = text[m.end():]
+    exp = re.match(r"\s?(?:×|x|\*|·)\s?10\s?\^?\s?([-−]?\d{1,3})", rest)
+    if exp:
+        value *= 10 ** int(exp.group(1).replace("−", "-"))
+    word = re.match(r"\s?(thousand|million|billion|trillion)", rest[exp.end() if exp else 0:], re.IGNORECASE)
+    if word:
+        value *= _MULTIPLIERS[word.group(1).lower()]
+    return value

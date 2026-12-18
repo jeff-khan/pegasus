@@ -253,7 +253,8 @@ Weighted sum (weights in `WEIGHTS` / `VALUE_WEIGHTS`; value questions weight *ty
    * value questions get at most two sentences, others at most three.
 3. Number the sources in order of first use, and tag each sentence `[n]`.
 4. **Conflict detection** (`find_conflict`): if a strong sentence from a *different* site gives
-   a different value, and neither sentence mentions the other's value (so "built from 1887 to
+   a different value (compared with `same_value`: measurements within 2% count as the same,
+   whole numbers like years must match exactly), and neither sentence mentions the other's value (so "built from 1887 to
    1889" does not conflict with "the 1889 World's Fair"), add a note such as
    "my sources don't fully agree on this (1883 [1], 1884 [2])".
 

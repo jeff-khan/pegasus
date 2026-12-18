@@ -105,3 +105,14 @@ the Solar System": related, but not an answer.
 * Relevance gate raised from 60% to 75% of key words ("how far is the moon from Mars" no longer
   accepts a sentence about the Moon and Earth).
 * 194 offline tests pass.
+
+## 2026-12-18: tidy-ups from Jim's "mass of the sun" answer
+
+Jim was happy with the answer (1.988 × 10^30 kg from Wikipedia's "Solar mass"), but it showed:
+* Powers of ten lost in plain text ("× 1030"): `units.restore_exponents` turns them back into
+  "× 10^30"; the HTML extractor keeps `<sup>30</sup>` as "^30".
+* "1.988 416" (digits grouped with a space) was split, giving the value "416 × 1030 kg" and a false
+  "sources don't agree" note. Numbers may now contain spaced digit groups after the decimal point.
+* Values are compared as numbers (`scorer.same_value`): measurements within 2% agree (1.988 416 and
+  1.99 × 10^30 kg), while whole numbers such as years must match exactly.
+* 197 offline tests pass.

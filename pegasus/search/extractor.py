@@ -48,6 +48,11 @@ def extract_document(html: str, url: str, provider: str = "web", rank: int = 0,
 
     for tag in soup(REMOVE_TAGS):
         tag.decompose()
+    # Keep powers of ten readable: 10<sup>30</sup> -> 10^30 (citation marks like [1] are removed later).
+    for sup in soup.find_all("sup"):
+        text = sup.get_text().strip()
+        if re.fullmatch(r"[-−]?\d{1,3}", text):
+            sup.replace_with("^" + text)
     for tag in soup.find_all(_is_noise):
         tag.decompose()
 
@@ -60,6 +65,7 @@ def extract_document(html: str, url: str, provider: str = "web", rank: int = 0,
             continue
         text = normalize(_CITATION.sub("", block.get_text(" ")))
         text = re.sub(r"\s+([,.;:!?])", r"\1", text)
+        text = re.sub(r"\s+\^", "^", text)
         if len(text) < min_chars or text in seen:
             continue
         # Link-heavy blocks are usually menus or lists of related articles.

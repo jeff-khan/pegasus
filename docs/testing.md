@@ -39,6 +39,8 @@ pytest -m live --live     # real-internet checks (Wikipedia, web search, three r
 | 2026-12-18 | Linux, Python 3.13.18 (talk vs. search, Jim's second chat) | **183 passed** | not runnable here |
 | 2026-12-18 | Linux, Python 3.13.18 (chat slang) | **190 passed** | not runnable here |
 | 2026-12-18 | Linux, Python 3.13.18 (units for quantity questions) | **194 passed** | not runnable here |
+| 2026-12-18 | Jim's PC, manual chat | | "whats the mass of the sun" answered correctly with sources (Wikipedia Solar mass, CK-12) |
+| 2026-12-18 | Linux, Python 3.13.18 (exponents and number agreement) | **197 passed** | not runnable here |
 
 **Live status.** The first live run on Jim's Windows PC showed Wikipedia and the full question
 pipeline working, but general web search returned nothing (ddgs also warned that its Bing engine

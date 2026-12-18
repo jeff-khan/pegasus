@@ -18,7 +18,7 @@ from enum import Enum
 from pegasus.config import Config
 from pegasus.nlp.question import AnswerType, ParsedQuestion
 from pegasus.personality.persona import Persona
-from pegasus.ranking.scorer import Candidate, normalise_value
+from pegasus.ranking.scorer import Candidate, same_value
 
 
 class ResponseKind(Enum):
@@ -87,7 +87,7 @@ def select_sentences(question: ParsedQuestion, ranked: list[Candidate], config: 
         if any(_overlap(c, s) > 0.45 for s in chosen):
             continue
         if question.answer_type in VALUE_TYPES and top.value and c.value and \
-                normalise_value(c.value) != normalise_value(top.value):
+                not same_value(c.value, top.value):
             continue                         # a disagreeing value goes in the conflict note instead
         chosen.append(c)
     return chosen
@@ -98,7 +98,6 @@ def find_conflict(question: ParsedQuestion, ranked: list[Candidate], chosen: lis
     if question.answer_type not in VALUE_TYPES or not ranked[0].value:
         return []
     top = ranked[0]
-    top_value = normalise_value(top.value)
     conflicts: list[Candidate] = []
     domains = {c.document.domain for c in chosen}
     for c in ranked[1:15]:
@@ -106,7 +105,7 @@ def find_conflict(question: ParsedQuestion, ranked: list[Candidate], chosen: lis
             break
         if not c.value or c.document.domain in domains:
             continue
-        if (normalise_value(c.value) != top_value and top.value.lower() not in c.text.lower()
+        if (not same_value(c.value, top.value) and top.value.lower() not in c.text.lower()
                 and c.value.lower() not in top.text.lower()):
             conflicts.append(c)
             domains.add(c.document.domain)

@@ -1,4 +1,5 @@
 from pegasus.answer.composer import ResponseKind, compose_answer, find_conflict
+import pytest
 from pegasus.config import Config
 from pegasus.nlp.question import parse_question
 from pegasus.personality.persona import Persona
@@ -113,9 +114,35 @@ def test_percentage_is_not_a_mass():
 
 def test_mass_with_kg_is_an_answer():
     r = make_bot().handle("what is the mass of the Moon in kg?")
-    assert r.kind == RK.ANSWER and "7.342×1022 kg" in r.text
+    assert r.kind == RK.ANSWER and "7.342×10^22 kg" in r.text
 
 
 def test_length_question_needs_a_length():
     r = make_bot().handle("how far is the Moon from Earth?")
     assert r.kind == RK.ANSWER and "384,400 km" in r.text
+
+
+def test_numbers_written_differently_agree():
+    from pegasus.ranking.scorer import same_value
+    from pegasus.nlp.units import numeric_value, restore_exponents
+    assert restore_exponents("M = 1.988 416 × 1030 kg") == "M = 1.988 416 × 10^30 kg"
+    assert numeric_value("1.988 416 × 10^30 kg") == pytest.approx(1.988416e30)
+    assert same_value("1.988 416 × 10^30 kg", "1.99 x 10^30 kg")
+    assert not same_value("1883", "1884") and same_value("68.4 million", "68,400,000")
+
+
+def test_no_false_conflict_for_rounded_figures():
+    q = parse_question("what is the mass of the sun")
+    docs = [doc("https://en.wikipedia.org/wiki/Solar_mass", "Solar mass",
+                "The mass of the Sun is M = 1.988 416 × 1030 kg according to the IAU."),
+            doc("https://ck12.org/sun", "Sun mass", "The mass of the sun is approximately 1.99 x 1030 kg.")]
+    ranked = rank(q, docs, Config())
+    response = compose_answer(q, ranked, Config(), Persona(random.Random(0)))
+    assert "10^30" in response.text
+    assert "don't fully agree" not in response.text
+
+
+def test_extractor_keeps_superscript_exponents():
+    from pegasus.search.extractor import extract_document
+    html = "<html><body><p>The Sun has a mass of 1.989 × 10<sup>30</sup> kg, which is very large indeed.</p></body></html>"
+    assert "10^30" in extract_document(html, "https://x.org").paragraphs[0]

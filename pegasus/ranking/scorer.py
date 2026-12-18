@@ -28,7 +28,7 @@ from dataclasses import dataclass, field
 from pegasus.config import Config
 from pegasus.nlp.question import AnswerType, ParsedQuestion
 from pegasus.nlp.text import content_terms, split_sentences, stem
-from pegasus.nlp.units import number_with_unit
+from pegasus.nlp.units import number_with_unit, numeric_value, restore_exponents
 from pegasus.ranking.bm25 import BM25
 from pegasus.search.base import Document
 
@@ -187,6 +187,7 @@ def _clean_sentence(sentence: str) -> str:
     sentence = sentence.strip().strip("…").strip()
     sentence = re.sub(r"^\.{3}\s*|\s*\.{3}$", "", sentence)
     sentence = re.sub(r"^[A-Z][a-z]{2} \d{1,2}, \d{4}\s*[-–—·]\s*", "", sentence)  # "Mar 3, 2020 - " snippet dates
+    sentence = restore_exponents(sentence)
     return sentence.strip()
 
 
@@ -307,18 +308,32 @@ def normalise_value(value: str) -> str:
     return re.sub(r"[\s,]+", "", value.lower())
 
 
+def same_value(a: str, b: str) -> bool:
+    """True if two extracted values agree: numbers within 2% of each other, otherwise same text.
+
+    "1.988 416 × 10^30 kg" and "1.99 x 10^30 kg" are the same mass, written differently.
+    """
+    x, y = numeric_value(a), numeric_value(b)
+    if x is not None and y is not None and re.search(r"\d", a) and re.search(r"\d", b):
+        if x == y:
+            return True
+        # Rounded measurements ("1.99 × 10^30" vs "1.988 416 × 10^30") may differ slightly, but
+        # whole numbers such as years or counts must match exactly.
+        approximate = re.compile(r"\.\d|[×·]|\bx\s?10|million|billion|trillion|thousand", re.IGNORECASE)
+        if (approximate.search(a) or approximate.search(b)) or min(abs(x), abs(y)) >= 100_000:
+            return abs(x - y) / max(abs(x), abs(y)) <= 0.02
+        return False
+    return normalise_value(a) == normalise_value(b)
+
+
 def _add_agreement(candidates: list[Candidate], question: ParsedQuestion) -> None:
     """Boost values (years, numbers, names) that several different sites agree on."""
     if question.answer_type not in (AnswerType.DATE, AnswerType.NUMBER, AnswerType.PERSON, AnswerType.PLACE):
         return
     best = sorted(candidates, key=lambda c: c.score, reverse=True)[:25]
-    support: dict[str, set[str]] = {}
     for c in best:
         if c.value:
-            support.setdefault(normalise_value(c.value), set()).add(c.document.domain)
-    for c in best:
-        if c.value:
-            sites = len(support.get(normalise_value(c.value), ()))
+            sites = len({o.document.domain for o in best if o.value and same_value(o.value, c.value)})
             bonus = min(0.15, 0.05 * (sites - 1))
             c.parts["agreement"] = bonus
             c.score += bonus
