@@ -45,6 +45,9 @@ class Config:
     max_sentence_chars: int = 450
 
     # --- Conversation -----------------------------------------------------
+    # False: PEGASUS chats, and only searches when asked ("search ...", or "yes" to his offer).
+    # True: every question is searched straight away (the original Stage 1 behaviour).
+    auto_search: bool = False
     history_limit: int = 50          # turns kept in session memory
 
     # Sources that tend to be reliable get a small ranking boost.

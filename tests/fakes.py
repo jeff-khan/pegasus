@@ -77,8 +77,11 @@ class FakeFetcher(PageFetcher):
         return data.PAGES[url]
 
 
-def make_bot(offline: bool = False, web_broken: bool = False, seed: int = 1) -> Pegasus:
-    config = Config()
+def make_bot(offline: bool = False, web_broken: bool = False, seed: int = 1,
+             auto_search: bool = True) -> Pegasus:
+    """A bot wired to fake search. ``auto_search=True`` searches every question straight away
+    (most tests check search behaviour); ``False`` is PEGASUS's real default."""
+    config = Config(auto_search=auto_search)
     manager = SearchManager(config, wikipedia=FakeWikipedia(config, offline=offline),
                             web=FakeWeb(offline=offline, broken=web_broken), fetcher=FakeFetcher(config))
     return Pegasus(config, search=manager, rng=random.Random(seed))

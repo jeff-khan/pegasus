@@ -31,6 +31,13 @@ def test_chat_session_with_commands():
     assert "Unknown command" in out
 
 
+def test_search_and_auto_commands():
+    code, out = run(["/auto", "/search when was the Eiffel Tower built", "/search", "/quit"])
+    assert "Mode: search only when asked." in out          # make_bot starts with auto search on
+    assert "1887" in out
+    assert "Tell me what to search for" in out
+
+
 def test_goodbye_ends_and_eof_ends():
     code, out = run(["goodbye"])
     assert code == 0 and "PEGASUS:" in out

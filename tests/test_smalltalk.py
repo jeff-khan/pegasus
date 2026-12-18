@@ -91,12 +91,13 @@ def test_jims_first_conversation_no_longer_searches_for_chat():
     assert bot.session.chat_mode is True
 
 
-def test_chat_mode_stops_topic_lookups_but_not_questions():
+def test_chat_mode_switches():
     bot = make_bot()
     bot.handle("let's just talk")
-    assert bot.handle("photosynthesis").kind == ResponseKind.CHAT
-    assert bot.handle("what is a black hole?").kind == ResponseKind.ANSWER
-    bot.handle("ok you can search now")
+    assert bot.session.auto_search is False
+    assert bot.handle("photosynthesis").kind == ResponseKind.CHAT        # offered, not searched
+    bot.handle("you can search automatically")
+    assert bot.session.auto_search is True
     assert bot.handle("photosynthesis").kind == ResponseKind.ANSWER
 
 

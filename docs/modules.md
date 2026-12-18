@@ -15,7 +15,9 @@ failed), `RateLimitError` (asked to slow down), `FetchError` (one page could not
 ## `pegasus/engine.py`
 `Pegasus` is the chatbot.
 * `handle(message) -> Response`: the main entry point; runs the full pipeline and records the turn.
-* `_handle_intent`: replies to small talk; learns/recalls the user's name; sends questions on.
+* `_handle_intent`: explicit search requests and answers to offers first, then small talk, then
+  questions (search if `auto_search` or a follow-up, otherwise `_offer`), then statements.
+* `_search_request`, `_is_search_followup`, `_offer`: the "search only when asked" behaviour.
 * `_answer_question`: resolution → parsing → evidence → ranking → composition; maps network and
   search errors to friendly replies; asks for clarification when ambiguous.
 * `_handle_clarification_reply`: understands "2", "the second one" or "the planet" after an
@@ -120,6 +122,9 @@ searching), `SELF_RULES` (purpose, age/"being born", feelings, creator, nature, 
 friendship), `FAVORITE`, `LIKES`, `OPINION`, a generic "question about you" fallback, and the user's
 own statements (`CREATOR`, `FEELING`, `I_DO`, `I_FROM`, `I_LIKE`, `I_AM`, short replies in `ACK`).
 `INFO_REQUEST` lets "can you tell me...", "do you know..." through to search.
+`search_request(text)` detects "search/look up/google ..." and returns the query (with its
+original capitals). `react(text, ...)` gives ELIZA-style reflections (`REFLECTIONS`, `reflect`) and
+topic reactions (`TOPIC_REACTIONS`).
 
 ## `pegasus/personality/persona.py`
 `TEMPLATES` (all of PEGASUS's phrasings by situation), `JOKES`, `time_of_day`, and `Persona.say(key,

@@ -35,6 +35,7 @@ pytest -m live --live     # real-internet checks (Wikipedia, web search, three r
 | 2026-12-18 | Linux, Python 3.13.18 (after web-search fixes) | **122 passed** | not runnable here |
 | 2026-12-18 | Jim's PC, `--diagnose` | | Wikipedia OK; Yahoo OK; DuckDuckGo, Brave, Mojeek empty |
 | 2026-12-18 | Linux, Python 3.13.18 (after small-talk fixes) | **154 passed** | not runnable here |
+| 2026-12-18 | Linux, Python 3.13.18 (search only when asked) | **175 passed** | not runnable here |
 
 **Live status.** The first live run on Jim's Windows PC showed Wikipedia and the full question
 pipeline working, but general web search returned nothing (ddgs also warned that its Bing engine

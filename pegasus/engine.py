@@ -56,7 +56,7 @@ class Pegasus:
         self.config = config or Config()
         self.search = search or SearchManager(self.config)
         self.persona = persona or Persona(rng)
-        self.session = session or Session(self.config.history_limit)
+        self.session = session or Session(self.config.history_limit, self.config.auto_search)
 
     # ------------------------------------------------------------------
     def handle(self, message: str) -> Response:
@@ -83,8 +83,27 @@ class Pegasus:
 
     # ------------------------------------------------------------------
     def _handle_intent(self, intent: Intent, text: str) -> Response:
-        user = self.session.memory.recall("name", "")
+        session = self.session
+        user = session.memory.recall("name", "")
         say = self.persona.say
+
+        # 1. Explicit search requests: "search ...", "look up ...", "yes" after an offer.
+        query = self._search_request(intent, text)
+        if query is not None:
+            session.offer = None
+            if not query:
+                session.awaiting_query = True
+                return Response(say("ask_query", name=user))
+            return self._answer_question(query)
+        if session.awaiting_query:
+            session.awaiting_query = False
+            if intent in (Intent.QUESTION, Intent.STATEMENT) and not smalltalk.reply(text, session, self.persona):
+                return self._answer_question(text)
+        if intent == Intent.DENY and session.offer:
+            session.offer = None
+            return Response(say("offer_declined", name=user))
+        session.offer = None
+
         simple = {
             Intent.EMPTY: "empty", Intent.GREETING: "greeting", Intent.FAREWELL: "farewell",
             Intent.THANKS: "thanks", Intent.HOW_ARE_YOU: "how_are_you", Intent.ABOUT_BOT: "about_bot",
@@ -99,28 +118,69 @@ class Pegasus:
         name_match = _NAME_TELL.match(text)
         if name_match:
             name = " ".join(w.capitalize() for w in name_match.group(1).split())
-            self.session.memory.remember("name", name)
+            session.memory.remember("name", name)
             return Response(say("name_learned", user=name))
         if _NAME_ASK.match(text):
             return Response(say("name_recall", user=user) if user else say("name_unknown"))
 
-        # Talk about PEGASUS or about the user, and "just chat" requests.
-        chat = smalltalk.reply(text, self.session, self.persona)
+        # 2. Talk about PEGASUS or about the user, and mode switches.
+        chat = smalltalk.reply(text, session, self.persona)
         if chat is not None:
             if chat.chat_mode is not None:
-                self.session.chat_mode = chat.chat_mode
+                session.auto_search = not chat.chat_mode
             return Response(chat.text)
 
-        if intent == Intent.STATEMENT:
-            # A short phrase with no verb, like "black holes", is treated as a topic request,
-            # unless we are just chatting or it is made of conversational words ("not yet").
-            words = tokenize(text)
-            topical = [w for w in words if w not in _CONVERSATIONAL]
-            if (not self.session.chat_mode and len(words) <= 5 and topical
-                    and content_terms(" ".join(topical)) and not _VERBISH.search(text)):
+        # 3. Questions: answer if auto-search is on, or if this follows up the last search;
+        #    otherwise offer to look it up (PEGASUS only searches when asked).
+        if intent == Intent.QUESTION:
+            if session.auto_search or self._is_search_followup(text):
                 return self._answer_question(text)
-            return Response(say("chat_statement" if self.session.chat_mode else "statement"))
-        return self._answer_question(text)
+            return self._offer(text)
+
+        # 4. Statements.
+        words = tokenize(text)
+        topical = [w for w in words if w not in _CONVERSATIONAL]
+        looks_like_topic = (len(words) <= 5 and topical and content_terms(" ".join(topical))
+                            and not _VERBISH.search(text))
+        if looks_like_topic and session.auto_search:
+            return self._answer_question(text)
+        reaction = smalltalk.react(text, session, self.persona)
+        if reaction:
+            return Response(reaction)
+        if looks_like_topic:
+            return self._offer(text)
+        return Response(say("chat_statement"))
+
+    # ------------------------------------------------------------------
+    def _search_request(self, intent: Intent, text: str) -> str | None:
+        """Return the query if the user asked PEGASUS to search ("" = asked, but said no query)."""
+        offer = self.session.offer
+        if intent == Intent.AFFIRM and offer:
+            return offer
+        request = smalltalk.search_request(text)
+        if request is None:
+            return None
+        if request.lower() in ("", "it", "that", "this", "it up", "that up", "for it", "for that") and offer:
+            return offer
+        if request.lower() in ("it", "that", "this", "it up", "that up", "for it", "for that"):
+            last = self.session.last_question
+            return last.text if last else ""
+        return request
+
+    def _is_search_followup(self, text: str) -> bool:
+        """A question right after a search answer that refers back to it ("how tall is it?")."""
+        if not self.session.turns or self.session.turns[-1].kind != ResponseKind.ANSWER.value:
+            return False
+        resolution = resolve(text, self.session)
+        return bool(resolution.replacements) or resolution.followup
+
+    def _offer(self, text: str) -> Response:
+        resolution = resolve(text, self.session)
+        query = resolution.text.rstrip("?.! ")
+        self.session.offer = query
+        response = Response(self.persona.say("offer_search", q=query))
+        response.debug = [f"resolved: {resolution.text}", "offer: waiting for the user to say yes"]
+        return response
 
     # ------------------------------------------------------------------
     def _answer_question(self, text: str, topic: str | None = None,

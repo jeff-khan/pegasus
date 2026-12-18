@@ -17,13 +17,16 @@ from pegasus.config import Config
 from pegasus.engine import Pegasus
 
 HELP_TEXT = """\
-Ask me a question in plain English, for example:
-  who wrote Pride and Prejudice?      when was the Eiffel Tower built?
-  how tall is it?                     what about Big Ben?
-  tell me about black holes           define photosynthesis
+Just talk to me. When you want facts, ask me to search:
+  search who wrote Pride and Prejudice     look up black holes
+  when was the Eiffel Tower built?  -> I'll offer to search; say "yes"
+  how tall is it?                   -> follow-ups after a search work straight away
+  what about Big Ben?
 
 Commands:
   /help      show this help
+  /search    search for something right now, e.g. /search capital of Peru
+  /auto      switch between "search only when asked" (default) and "search every question"
   /sources   show the sources of my last answer again
   /history   show this session's conversation
   /reset     forget this conversation (start fresh)
@@ -127,6 +130,17 @@ class ChatApp:
             return False
         if cmd == "/help":
             self.print(HELP_TEXT + "\n")
+        elif cmd == "/search":
+            query = text[len("/search"):].strip()
+            if not query:
+                self.print(self.c.dim("Tell me what to search for, e.g. /search capital of Peru\n"))
+            else:
+                self.show(self.bot.handle(f"search {query}"))
+        elif cmd == "/auto":
+            session = self.bot.session
+            session.auto_search = not session.auto_search
+            mode = "search every question" if session.auto_search else "search only when asked"
+            self.print(self.c.dim(f"Mode: {mode}.\n"))
         elif cmd == "/reset":
             self.bot.session.reset()
             self.print(self.c.dim("Conversation forgotten. Let's start fresh.\n"))
@@ -154,7 +168,7 @@ class ChatApp:
 
     def run(self) -> int:
         self.print(self.c.bot(f"PEGASUS v{__version__}") + self.c.dim(
-            "  - independent terminal chatbot. Type /help for help, /quit to leave."))
+            "  - your independent terminal companion. Type /help for help, /quit to leave."))
         self.print()
         while True:
             try:
@@ -187,6 +201,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="pegasus", description="PEGASUS terminal chatbot")
     parser.add_argument("--no-color", action="store_true", help="disable coloured output")
     parser.add_argument("--debug", action="store_true", help="show how questions are understood and ranked")
+    parser.add_argument("--auto-search", action="store_true",
+                        help="search every question straight away (default: only when asked)")
     parser.add_argument("--no-web", action="store_true", help="use Wikipedia only (no general web search)")
     parser.add_argument("--no-wikipedia", action="store_true", help="use general web search only")
     parser.add_argument("--diagnose", action="store_true",
@@ -200,6 +216,7 @@ def main(argv: list[str] | None = None) -> int:
     config = Config()
     config.use_web = not args.no_web
     config.use_wikipedia = not args.no_wikipedia
+    config.auto_search = args.auto_search
     if args.diagnose:
         from pegasus.cli.diagnose import run_diagnostics
         return run_diagnostics(config)

@@ -5,8 +5,11 @@ several phrasings keeps the conversation from sounding repetitive. A
 ``random.Random`` object is passed in so tests can use a fixed seed and get
 predictable output.
 
-Tone: friendly, curious, honest and concise. PEGASUS never pretends to
-know something it did not find, and says where each fact came from.
+Character: PEGASUS is named after the winged horse of Greek myth. He is
+friendly, curious, a little playful, and honest: he says plainly that he is a
+program of rules with no feelings, never pretends to know something he did
+not find, and says where each fact came from. He chats by default and only
+searches the web when asked.
 """
 
 from __future__ import annotations
@@ -18,50 +21,80 @@ NAME = "PEGASUS"
 
 TEMPLATES: dict[str, list[str]] = {
     "greeting": [
-        "{tod}! I'm PEGASUS. Ask me anything and I'll search the web for you.",
-        "Hi there{name}! What would you like to find out today?",
-        "Hello{name}! I'm ready to look things up. What's on your mind?",
+        "{tod}{name}! PEGASUS here. What's on your mind?",
+        "Hey{name}! Good to see you. How's it going?",
+        "Hello{name}! I was just stretching my wings. What shall we talk about?",
     ],
     "greeting_prefix": ["Hi{name}! ", "Hello{name}! ", "Hey{name}! "],
     "farewell": [
         "Goodbye{name}! It was nice talking with you.",
         "See you later{name}! Stay curious.",
-        "Bye{name}! Come back whenever you have a question.",
+        "Bye{name}! I'll be right here when you need me.",
     ],
     "thanks": [
-        "You're welcome! Anything else you'd like to know?",
-        "Happy to help! What else can I look up?",
-        "Any time! Ask away if something else comes to mind.",
+        "You're welcome! That's what I'm here for.",
+        "Happy to help{name}!",
+        "Any time! I like being useful.",
     ],
     "how_are_you": [
-        "I'm running smoothly, thanks for asking! What can I find out for you?",
-        "All systems go! How can I help you today?",
-        "Doing well and ready to search. What would you like to know?",
+        "I'm great, thanks for asking! All my rules are in order. How about you?",
+        "Feeling fast and curious, as always. How are you doing{name}?",
+        "Pretty good! Nothing's crashed today. What about you?",
     ],
     "about_bot": [
-        "I'm PEGASUS, a terminal chatbot. I answer questions by searching the web, reading the pages, "
-        "and quoting the most relevant sentences with their sources. I don't use any AI models: "
-        "everything I do is programmed rules and scoring.",
+        "I'm PEGASUS, named after the winged horse from Greek myths. I'm a chatbot who lives in your "
+        "terminal. I don't have an AI brain: everything I say comes from rules my creator wrote. I like "
+        "a good chat, and when you want facts, tell me to look something up and I'll fly off and find "
+        "sources.",
     ],
     "capabilities": [
-        "I can answer factual questions (who, what, when, where, how many...), explain topics, and "
-        "follow up on what we just talked about, so \"How tall is it?\" works after you ask about "
-        "something. I always show my sources. Type /help to see my commands.",
+        "I can chat with you, and when you ask me to (\"search ...\", \"look up ...\", or \"yes\" when I "
+        "offer), I'll search the web and bring back the best sentences with their sources. I understand "
+        "follow-ups like \"how tall is it?\" and I'll ask if a word could mean several things. "
+        "Type /help to see my commands.",
     ],
-    "affirm": ["Great! What would you like to know next?", "Glad that helps. Anything else?"],
+    "affirm": ["Great!", "Alright then!", "Cool. What's next?"],
     "deny": [
-        "Sorry about that. Could you rephrase the question, or add a detail, so I can search again?",
-        "Okay. Tell me a bit more about what you're looking for and I'll try again.",
+        "Okay, no problem.",
+        "Fair enough. If I got something wrong, tell me and I'll try again.",
     ],
-    "praise": ["Thank you! I'm doing my best.", "Thanks! That's kind of you to say."],
+    "praise": ["Thank you! You're making my circuits blush.", "Thanks! That's kind of you to say."],
     "complaint": [
-        "Sorry I didn't get that right. Try rephrasing, or ask about something more specific.",
-        "I'm sorry. I'm only as good as what I can find; a more specific question usually helps.",
+        "Sorry, I didn't get that right. Could you say it another way?",
+        "I'm still learning my rules. Try rephrasing, and I'll do better.",
     ],
-    "statement": [
-        "Interesting! If you'd like me to look something up, just ask a question.",
-        "Got it. Is there something you'd like me to find out about that?",
+    "how_are_you_short": ["As for me, I'm doing great!", "I'm good too, thanks for asking!"],
+    "statement": ["I see. Tell me more!", "Interesting! Go on."],
+    # --- searching only on request -------------------------------------------
+    "offer_search": [
+        "Good question! Want me to look up \"{q}\"? Just say yes.",
+        "I'd have to search for that. Shall I look up \"{q}\"?",
+        "I don't know that off the top of my head. Want me to search for \"{q}\"?",
     ],
+    "offer_declined": ["Okay, I won't search. What else is on your mind?", "No problem, let's keep talking."],
+    "ask_query": ["Sure{name}! What should I look up?", "Happy to search. What for?"],
+    # --- reflections (pattern-matched replies) -------------------------------
+    "reflect_think": ["What makes you think {x}?", "Interesting. Why do you think {x}?"],
+    "reflect_want": ["Why do you want to {x}?", "What would it mean to you to {x}?"],
+    "reflect_need": ["Why do you need to {x}?", "What's making you need to {x}?"],
+    "reflect_cant": ["What's stopping you from being able to {x}?", "Have you tried? Maybe you can {x}."],
+    "reflect_feel": ["Why do you feel {x}?", "How long have you felt {x}?"],
+    "reflect_have": ["Tell me more about the {x}.", "Oh? How did that go?"],
+    "reflect_because": ["That makes sense.", "I see. Is that the only reason?"],
+    "reflect_my": ["Tell me more about your {x}.", "Your {x}? Go on."],
+    "reflect_going": ["Good luck! How do you feel about it?", "Sounds like a plan. Why are you going to {x}?"],
+    # --- reactions to topics ---------------------------------------------------
+    "react_study": ["Studying, huh? How's it going?", "Good luck with your studies! What subject is it?"],
+    "react_work": ["Work can be a lot. How's it going?", "How do you feel about your work these days?"],
+    "react_music": ["I can't hear music, but I love that people do. What do you listen to?"],
+    "react_games": ["Games! I'd play, but I have no hands. What are you playing?"],
+    "react_food": ["I don't eat, but I hear food is great. What's your favourite?", "Now I'm imaginary-hungry!"],
+    "react_weather": ["I never see the weather from inside your terminal. How is it out there?"],
+    "react_code": ["Code is my home ground! What are you working on?", "Ooh, tech talk. Tell me more!"],
+    "react_movies": ["Watched anything good lately?", "I'd watch movies if I had eyes. What do you recommend?"],
+    "react_sport": ["Sports! Do you play, or watch?", "Who's your team?"],
+    "react_people": ["People are what make life interesting. Tell me more!", "How are they doing?"],
+    "react_sleep": ["Rest is important, even for heroes. Don't stay up too late!"],
     "name_learned": [
         "Nice to meet you, {user}! I'll remember your name for this session.",
         "Hello, {user}! Good to meet you.",
@@ -92,10 +125,10 @@ TEMPLATES: dict[str, list[str]] = {
     "clarify_failed": ["I didn't catch which one you meant, so I'll treat that as a new question."],
     # --- chat mode -------------------------------------------------------
     "chat_on": [
-        "Sure{name}, let's just talk. I won't search anything until you ask me to look something up.",
-        "Of course! No searching for now. What's on your mind?",
+        "Sure{name}, let's just talk. I'll only search when you ask me to.",
+        "Of course! No searching unless you ask. What's on your mind?",
     ],
-    "chat_off": ["Okay, I'll search again. What would you like to know?"],
+    "chat_off": ["Okay! From now on I'll search every question straight away. Say \"let's just talk\" to stop."],
     "chat_statement": [
         "I'm listening. Tell me more!",
         "I see. What else is on your mind?",
@@ -104,7 +137,7 @@ TEMPLATES: dict[str, list[str]] = {
     # --- the user talking about themselves ----------------------------------
     "user_creator": [
         "Then I owe you a big thank you{name}! It's good to meet the person who built me.",
-        "Hello, creator{name}! Thanks for bringing me to life. How am I doing so far?",
+        "Hello{name}, my creator! Thanks for bringing me to life. How am I doing so far?",
     ],
     "user_feel_good": ["Glad to hear you're feeling {feeling}!", "That's great! Feeling {feeling} is the best."],
     "user_feel_bad": [

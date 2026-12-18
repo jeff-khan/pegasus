@@ -1,8 +1,8 @@
 # PEGASUS
 
-PEGASUS is an independent chatbot that runs in your terminal. You ask questions in plain
-English. It searches the web, reads the pages, and answers by quoting the most relevant
-sentences, with links to where each one came from.
+PEGASUS is an independent chatbot character who lives in your terminal. He chats with you, and
+when you ask him to look something up, he searches the web, reads the pages, and answers by
+quoting the most relevant sentences, with links to where each one came from.
 
 PEGASUS uses **no AI models, no AI APIs and no paid services**. All of its language handling
 (understanding questions, working out what "it" means, ranking sentences, choosing replies) is
@@ -16,7 +16,15 @@ ordinary Python code written for this project, so every decision can be read and
 ## What it can do
 
 ```
+You: hey
+PEGASUS:
+  Hey! Good to see you. How's it going?
+
 You: When was the Eiffel Tower built?
+PEGASUS:
+  Good question! Want me to look up "When was the Eiffel Tower built"? Just say yes.
+
+You: yes
 PEGASUS:
   Here's what I found:
   It is named after the engineer Gustave Eiffel, whose company designed and built the
@@ -38,6 +46,9 @@ You: What about Big Ben?
 
 *(This example comes from the offline test data. Real answers depend on what the web returns.)*
 
+* Chats by default and **only searches when you ask**: "search ...", "look up ...", `/search ...`,
+  or "yes" when he offers. Follow-up questions right after a search are answered straight away.
+  `/auto` (or `--auto-search`) switches to searching every question.
 * Answers who, what, when, where, why, how and how-many questions, plus "tell me about X",
   "define X", or just a topic name.
 * Follows the conversation: "it", "its", "he", "she", "they", "there" and "what about X?".
@@ -47,7 +58,8 @@ You: What about Big Ben?
 * Points out when sources disagree on a date or number.
 * Handles greetings, thanks, jokes, and questions about itself ("what's your purpose?"), reacts
   to what you tell it about yourself, and remembers your name for the session.
-* Say "I just want to talk" and it stops searching until you say "you can search now".
+* Has his own personality: reacts to what you say ("my exams are next week"), reflects your
+  words back like the classic ELIZA chatbot, and answers questions about himself honestly.
 * Copes with no internet, slow sites and search engines that refuse requests.
 
 ## Requirements
@@ -92,6 +104,7 @@ Options:
 
 | Option | Effect |
 |---|---|
+| `--auto-search` | search every question straight away (default: only when asked) |
 | `--debug` | show how each question was understood and how sentences were scored |
 | `--no-color` | plain text output |
 | `--no-web` | Wikipedia only (skip general web search) |
@@ -104,6 +117,8 @@ Options:
 | Command | Effect |
 |---|---|
 | `/help` | show help |
+| `/search <question>` | search for something right now |
+| `/auto` | switch between "search only when asked" and "search every question" |
 | `/sources` | show the sources of the last answer again |
 | `/history` | show this session's conversation |
 | `/reset` | forget the conversation and start fresh |

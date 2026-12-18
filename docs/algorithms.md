@@ -86,6 +86,17 @@ Messages are checked against small-talk patterns *before* they can become search
    "you" gets a general reply about itself. Requests such as "can you tell me..." or
    "do you know..." are let through to search.
 
+6. **Search only on request** (default). A message is a search request if it starts with
+   "search", "look up", "google", "find out" (optionally after "can you"/"please") or ends with
+   "look it up" (`smalltalk.search_request`). A question that is not a request gets an *offer*
+   ("Want me to look up ...?"), remembered in `session.offer`; "yes", "search it" or "look it up"
+   runs it, "no" drops it. A question asked right after a search answer that refers back to it
+   ("how tall is it?") is treated as continuing that search. `/auto` turns on searching every
+   question.
+7. **Reactions to statements** (`smalltalk.react`): reflection patterns ("I think X" → "Why do you
+   think X?") with pronoun swapping (`reflect`: my → your, you → I/me, "I are" → "I am"), then
+   keyword topics (exams, work, music, games, food, code...) with matching replies.
+
 This is the same idea as ELIZA (1966), one of the first chatbots: match a pattern, fill in a
 reply template.
 

@@ -59,8 +59,10 @@ CHAT_ON = _rx(
     r"don't want you to find"
 )
 CHAT_OFF = _rx(
-    r"^(?:ok(?:ay)?,? )?(?:you can|go ahead and|please|now) (?:search|look (?:things |it |something )?up)|"
-    r"^(?:start|resume) search|^search mode"
+    r"^(?:ok(?:ay)?,? )?you can (?:search|look (?:things |stuff )?up)(?: things| stuff)?"
+    r"(?: now| automatically| whenever| any ?time| on your own| by yourself)?$|"
+    r"^(?:turn on |start |resume )?(?:auto(?:matic)?[ -]?search|search mode)(?: on)?$|"
+    r"^search (?:everything|every question|automatically)$"
 )
 
 # Questions about PEGASUS itself: (pattern, template key)
@@ -126,7 +128,10 @@ def reply(text: str, session: "Session", persona: "Persona") -> SmallTalk | None
     m = FEELING.search(t)
     if m:
         key = "user_feel_good" if m.group("f") in POSITIVE else "user_feel_bad"
-        return SmallTalk(say(key, feeling=m.group("f"), name=name))
+        text_out = say(key, feeling=m.group("f"), name=name)
+        if re.search(r"\b(?:how about you|and you|what about you|wbu|hbu|how are you)\b", t):
+            text_out += " " + say("how_are_you_short")
+        return SmallTalk(text_out)
     m = I_DO.match(t)
     if m:
         session.memory.remember(m.group("v"), m.group("x"))
@@ -169,4 +174,114 @@ def reply(text: str, session: "Session", persona: "Persona") -> SmallTalk | None
     if GENERIC_SELF.search(t) and re.match(r"^(?:do|did|are|were|can|could|would|will|have|how|what|why|"
                                            r"when|where|who|is)\b", t):
         return SmallTalk(say("self_generic", name=name))
+    return None
+
+
+# ---------------------------------------------------------------------------
+# Search requests: PEGASUS only searches when asked
+# ---------------------------------------------------------------------------
+
+_SEARCH_PREFIX = re.compile(
+    r"^(?:(?:can|could|would|will) you (?:please )?|please |go |now |ok(?:ay)? |so |then |and )?"
+    r"(?:search(?: the web| online| the internet| google)?(?: for| about| up)?|look up|look (?:it|that|this) up|"
+    r"google|find out(?: about)?|research|check online(?: for)?|look for)"
+    r"(?:\s+(?P<q>.+?))?\s*$"
+)
+_SEARCH_SUFFIX = re.compile(r"^(?P<q>.+?),?\s+(?:look it up|search it(?: up)?|search for it|google it|look that up)$")
+_TRAILING = re.compile(r"\s+(?:for me|please|now|online|on the internet|on the web)$")
+
+
+def search_request(text: str) -> str | None:
+    """If ``text`` asks PEGASUS to search, return what to search for.
+
+    Returns ``""`` when the user asked to search but gave no query ("ok search"),
+    and ``None`` when the message is not a search request at all.
+    """
+    t = standardise(text)
+    m = _SEARCH_PREFIX.match(t) or _SEARCH_SUFFIX.match(t)
+    if not m:
+        return None
+    query = (m.group("q") or "").strip()
+    previous = None
+    while previous != query:
+        previous = query
+        query = _TRAILING.sub("", query).strip()
+    # Return the query with its original capitals ("France", not "france"): capitals help
+    # the question parser find names.
+    original = re.sub(r"\s+", " ", text).strip()
+    start = original.lower().find(query)
+    if query and start >= 0:
+        return original[start:start + len(query)]
+    return query
+
+
+# ---------------------------------------------------------------------------
+# Reacting to statements (ELIZA-style reflections and topic reactions)
+# ---------------------------------------------------------------------------
+
+# Swap first and second person when echoing the user's words back.
+_REFLECT = {"i": "you", "me": "you", "my": "your", "mine": "yours", "am": "are", "i'm": "you're",
+            "myself": "yourself", "you": "I", "your": "my", "yours": "mine", "you're": "I'm",
+            "was": "were", "i've": "you've", "i'll": "you'll"}
+
+
+def reflect(fragment: str) -> str:
+    """"my exams are hard" -> "your exams are hard"; "you are cool" -> "I am cool"."""
+    out: list[str] = []
+    words = fragment.split()
+    for i, w in enumerate(words):
+        r = _REFLECT.get(w, w)
+        # "you" as an object becomes "me": "i like you" -> "you like me".
+        if w == "you" and i > 0 and words[i - 1] not in {"and", "that", "if", "because", "when", "but"}:
+            r = "me"
+        out.append(r)
+    text = " ".join(out)
+    text = re.sub(r"\bI are\b", "I am", text)
+    text = re.sub(r"\bI were\b", "I was", text)
+    return text
+
+
+REFLECTIONS: list[tuple[re.Pattern[str], str]] = [
+    (_rx(r"^i think (?P<x>.+)$"), "reflect_think"),
+    (_rx(r"^i (?:want|wish|would like) (?:to )?(?P<x>.+)$"), "reflect_want"),
+    (_rx(r"^i need (?:to )?(?P<x>.+)$"), "reflect_need"),
+    (_rx(r"^i (?:can't|cannot|can not) (?P<x>.+)$"), "reflect_cant"),
+    (_rx(r"^i feel (?P<x>.+)$"), "reflect_feel"),
+    (_rx(r"^i (?:had|have) (?:a |an )?(?P<x>.+)$"), "reflect_have"),
+    (_rx(r"^because (?P<x>.+)$"), "reflect_because"),
+    (_rx(r"^my (?P<x>.+)$"), "reflect_my"),
+    (_rx(r"^(?:i'm|i am) (?:going to|gonna) (?P<x>.+)$"), "reflect_going"),
+]
+
+# Keyword -> reaction template key. The first keyword found wins.
+TOPIC_REACTIONS: list[tuple[set[str], str]] = [
+    ({"exam", "exams", "test", "school", "college", "university", "homework", "assignment", "class",
+      "lecture", "semester", "study", "studying"}, "react_study"),
+    ({"job", "work", "boss", "office", "shift", "career", "interview"}, "react_work"),
+    ({"music", "song", "songs", "album", "band", "singer", "guitar", "piano"}, "react_music"),
+    ({"game", "games", "gaming", "playstation", "xbox", "minecraft", "fortnite", "valorant"}, "react_games"),
+    ({"food", "hungry", "eat", "eating", "dinner", "lunch", "breakfast", "pizza", "biryani", "cook"},
+     "react_food"),
+    ({"weather", "rain", "raining", "hot", "cold", "sunny", "snow", "storm"}, "react_weather"),
+    ({"code", "coding", "python", "program", "programming", "bug", "computer", "electronics", "circuit",
+      "engineering"}, "react_code"),
+    ({"movie", "movies", "film", "series", "show", "anime", "netflix"}, "react_movies"),
+    ({"football", "soccer", "cricket", "basketball", "match", "gym", "sport", "sports"}, "react_sport"),
+    ({"friend", "friends", "family", "mom", "dad", "brother", "sister", "girlfriend", "boyfriend"},
+     "react_people"),
+    ({"sleep", "sleepy", "tired", "night", "bed"}, "react_sleep"),
+]
+
+
+def react(text: str, session: "Session", persona: "Persona") -> str | None:
+    """A conversational reaction to a statement, or None if nothing fits."""
+    t = standardise(text)
+    for pattern, key in REFLECTIONS:
+        m = pattern.match(t)
+        if m:
+            return persona.say(key, x=reflect(m.group("x")))
+    words = set(re.findall(r"[a-z']+", t))
+    for keywords, key in TOPIC_REACTIONS:
+        if words & keywords:
+            return persona.say(key)
     return None

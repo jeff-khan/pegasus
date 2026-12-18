@@ -61,3 +61,13 @@ being born" returned a sentence about the song "Make You Feel My Love".
 * Tests: new `tests/test_smalltalk.py` replays Jim's conversation; 154 offline tests pass.
 * Not yet explained: Yahoo returned results in `--diagnose` but none for "how do you feel being
   born" in the chat. That question no longer reaches search; watch for it on other questions.
+
+## 2026-12-18: PEGASUS becomes a character
+
+* Default is now conversation: questions get an offer to search, and searches run only on
+  request ("search ...", "look up ...", `/search`, or "yes" to an offer). `Config.auto_search`,
+  `/auto` and `--auto-search` switch to searching every question.
+* Personality rewritten: greetings, self-description (named after the winged horse), reactions,
+  ELIZA-style reflections with pronoun swapping, topic reactions.
+* "I'm good, how about you" now answers both parts.
+* New tests: `tests/test_search_on_request.py`; 175 offline tests pass.
