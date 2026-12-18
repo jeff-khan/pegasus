@@ -1,0 +1,31 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pegasus-chatbot"
+version = "0.1.0"
+description = "PEGASUS: an independent terminal chatbot that answers questions from web search, using no AI models."
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "requests>=2.31",
+    "beautifulsoup4>=4.12",
+    "lxml>=5.0",
+    "ddgs>=9.0",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0"]
+
+[project.scripts]
+pegasus = "pegasus.cli.app:main"
+
+[tool.setuptools.packages.find]
+include = ["pegasus*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = [
+    "live: tests that use the real internet (run with: pytest -m live --live)",
+]

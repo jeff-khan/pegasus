@@ -1,0 +1,289 @@
+"""Rank candidate answer sentences from all documents.
+
+Every sentence from every source becomes a *candidate*. Each candidate gets
+a score between roughly 0 and 1.3, built from several signals:
+
+=================  ======  ===================================================
+Signal             Weight  Meaning
+=================  ======  ===================================================
+keyword match      0.40    BM25 score against the question (normalised)
+subject coverage   0.25    how many of the subject's words are present
+answer type        0.20    does it contain what was asked for (a date for
+                           "when", a number for "how many", a name for "who")
+predicate          0.07    does it mention the verb/attribute ("built")
+position           0.08    sentences near the top of a page score higher
+source trust       +0.15   small bonus for reliable sites (see config)
+agreement          +0.15   bonus when several sites give the same value
+=================  ======  ===================================================
+
+The weights are hand-tuned and documented here so they can be changed.
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass, field
+
+from pegasus.config import Config
+from pegasus.nlp.question import AnswerType, ParsedQuestion
+from pegasus.nlp.text import content_terms, split_sentences, stem
+from pegasus.ranking.bm25 import BM25
+from pegasus.search.base import Document
+
+WEIGHTS = {"bm25": 0.38, "coverage": 0.25, "type": 0.17, "predicate": 0.12, "position": 0.08}
+# For questions that want one specific value (a date, number, person or place),
+# containing that kind of value matters more than sharing many words.
+VALUE_WEIGHTS = {"bm25": 0.30, "coverage": 0.22, "type": 0.28, "predicate": 0.12, "position": 0.08}
+
+# Query expansion: related words a source may use instead of the user's word.
+# ("How many moons does Mars have?" -> a page says "two natural satellites".)
+RELATED_TERMS: dict[str, tuple[str, ...]] = {
+    "moon": ("satellite",), "moons": ("satellites",), "tall": ("height", "metres", "feet"),
+    "high": ("height", "elevation"), "old": ("age", "born"), "far": ("distance",),
+    "big": ("size", "area"), "large": ("size", "area"), "long": ("length",), "heavy": ("weight", "mass"),
+    "founded": ("established", "incorporated", "founder"), "wrote": ("author", "written"),
+    "invented": ("inventor", "invention"), "died": ("death",), "born": ("birth",),
+    "population": ("inhabitants", "people", "residents"), "capital": ("seat",),
+    "discovered": ("discovery",), "built": ("constructed", "construction", "completed"),
+    "deep": ("depth",), "hot": ("temperature",), "cold": ("temperature",), "fast": ("speed",),
+}
+
+QUESTION_WORD_STEMS = {stem(w) for w in (
+    "who", "what", "when", "where", "why", "how", "which", "whose", "whom", "many", "much",
+    "old", "tell", "about", "explain", "describe", "define", "definition", "meaning", "mean",
+)}
+
+MONTHS = ("january|february|march|april|may|june|july|august|september|october|november|"
+          "december|jan|feb|mar|apr|jun|jul|aug|sep|sept|oct|nov|dec")
+YEAR_RE = re.compile(r"\b(1[0-9]{3}|20[0-9]{2})\b(?:\s*(?:BC|BCE|AD|CE))?")
+FULL_DATE_RE = re.compile(rf"\b(?:\d{{1,2}}\s+(?:{MONTHS})\.?\s+\d{{3,4}}|(?:{MONTHS})\.?\s+\d{{1,2}},?\s+\d{{3,4}})\b",
+                          re.IGNORECASE)
+NUMBER_RE = re.compile(r"\b\d[\d,]*(?:\.\d+)?\b(?:\s*(?:%|percent|million|billion|trillion|thousand|"
+                       r"km|kilometres|kilometers|miles|mi|m|metres|meters|feet|ft|kg|tonnes|tons|"
+                       r"years|year|degrees|°[CF]?|people|inhabitants|residents))?", re.IGNORECASE)
+NUMBER_WORDS_RE = re.compile(r"\b(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|"
+                             r"dozen|hundred|thousand|million|billion)\b", re.IGNORECASE)
+NAME_RE = re.compile(r"\b([A-Z][a-z]+(?:\s+(?:[A-Z]\.\s*)?(?:de |van |von |da )?[A-Z][a-z]+)+)\b")
+CAPITALISED_RE = re.compile(r"\b([A-Z][a-zA-Z\-]+(?:\s+(?:of\s+)?[A-Z][a-zA-Z\-]+)*)\b")
+SKIP_FIRST_WORDS = {"The", "In", "It", "He", "She", "They", "This", "On", "At", "A", "An", "Its",
+                    "His", "Her", "Their", "As", "After", "Before", "During", "However", "Since"}
+DEFINITION_VERBS = re.compile(r"\b(?:is|are|was|were|refers to|means|describes|denotes)\b", re.IGNORECASE)
+REASON_RE = re.compile(r"\b(?:because|due to|caused by|as a result|the reason|result of|since|"
+                       r"leads to|so that|which is why|owing to|explained by)\b", re.IGNORECASE)
+METHOD_RE = re.compile(r"\b(?:by|through|process|uses?|using|steps?|first|then|converts?|involves?|"
+                       r"works by|in order to)\b", re.IGNORECASE)
+PLACE_RE = re.compile(r"\b(?:in|at|located|situated|capital|city|near|on the|north|south|east|west)\b",
+                      re.IGNORECASE)
+JUNK_RE = re.compile(r"(?:click here|subscribe|cookie|sign up|log in|advertisement|all rights reserved|"
+                     r"©|javascript|your browser|read more|share this|terms of use|privacy policy)",
+                     re.IGNORECASE)
+
+
+@dataclass
+class Candidate:
+    """A sentence that might answer the question, plus where it came from."""
+
+    text: str
+    document: Document
+    paragraph_index: int
+    sentence_index: int
+    terms: list[str] = field(default_factory=list)
+    score: float = 0.0
+    parts: dict[str, float] = field(default_factory=dict)
+    value: str = ""        # key answer value (a year, number, name...) if one was found
+
+    @property
+    def url(self) -> str:
+        return self.document.url
+
+
+# ---------------------------------------------------------------------------
+# Answer-value extraction (also used for conflict detection)
+# ---------------------------------------------------------------------------
+
+def extract_value(sentence: str, answer_type: AnswerType, exclude_terms: set[str]) -> str:
+    """Pull out the key value a sentence offers for the answer type, if any."""
+    if answer_type == AnswerType.DATE:
+        full = FULL_DATE_RE.search(sentence)
+        if full:
+            year = YEAR_RE.search(full.group(0))
+            return year.group(1) if year else full.group(0)
+        year = YEAR_RE.search(sentence)
+        return year.group(1) if year else ""
+    if answer_type == AnswerType.NUMBER:
+        for match in NUMBER_RE.finditer(sentence):
+            token = match.group(0).strip()
+            if YEAR_RE.fullmatch(token) and len(token) == 4:
+                continue  # a bare year is rarely the number asked for
+            return token
+        return ""
+    if answer_type in (AnswerType.PERSON, AnswerType.PLACE):
+        pattern = NAME_RE if answer_type == AnswerType.PERSON else CAPITALISED_RE
+        for match in pattern.finditer(sentence):
+            name = match.group(1)
+            if name.split()[0] in SKIP_FIRST_WORDS:
+                continue
+            name_terms = set(content_terms(name))
+            if not name_terms or name_terms & exclude_terms:
+                continue            # that is the subject itself, not the answer
+            return name
+        return ""
+    return ""
+
+
+def _type_score(c: Candidate, q: ParsedQuestion, subject_terms: set[str]) -> float:
+    text = c.text
+    t = q.answer_type
+    if t == AnswerType.DATE:
+        if FULL_DATE_RE.search(text):
+            return 1.0
+        return 0.85 if YEAR_RE.search(text) else 0.0
+    if t == AnswerType.NUMBER:
+        if q.predicate == "old" and re.search(r"\b(?:born|aged?|years old)\b", text, re.IGNORECASE):
+            return 1.0
+        if NUMBER_RE.search(re.sub(YEAR_RE, "", text)):
+            return 1.0
+        return 0.5 if NUMBER_WORDS_RE.search(text) else 0.0
+    if t == AnswerType.PERSON:
+        return 1.0 if extract_value(text, t, subject_terms) else 0.1
+    if t == AnswerType.PLACE:
+        has_place_word = bool(PLACE_RE.search(text))
+        has_name = bool(extract_value(text, t, subject_terms))
+        return 0.5 * has_place_word + 0.5 * has_name
+    if t == AnswerType.DEFINITION:
+        first_words = " ".join(text.split()[:14])
+        starts_with_subject = bool(set(content_terms(" ".join(text.split()[:6]))) & subject_terms)
+        score = 0.0
+        if DEFINITION_VERBS.search(first_words):
+            score += 0.5
+        if starts_with_subject:
+            score += 0.5
+        return score
+    if t == AnswerType.REASON:
+        return 1.0 if REASON_RE.search(text) else 0.2
+    if t == AnswerType.METHOD:
+        return 0.8 if METHOD_RE.search(text) else 0.3
+    return 0.5
+
+
+def _clean_sentence(sentence: str) -> str:
+    sentence = sentence.strip().strip("…").strip()
+    sentence = re.sub(r"^\.{3}\s*|\s*\.{3}$", "", sentence)
+    sentence = re.sub(r"^[A-Z][a-z]{2} \d{1,2}, \d{4}\s*[-–—·]\s*", "", sentence)  # "Mar 3, 2020 - " snippet dates
+    return sentence.strip()
+
+
+def build_candidates(documents: list[Document], config: Config) -> list[Candidate]:
+    """Split every document into sentences and keep the usable ones."""
+    candidates: list[Candidate] = []
+    seen: set[str] = set()
+    for doc in documents:
+        for p_index, paragraph in enumerate(doc.paragraphs[:80]):
+            for s_index, sentence in enumerate(split_sentences(paragraph)):
+                sentence = _clean_sentence(sentence)
+                key = sentence.lower()
+                if (len(sentence) < config.min_sentence_chars or len(sentence) > config.max_sentence_chars
+                        or key in seen or JUNK_RE.search(sentence)):
+                    continue
+                seen.add(key)
+                candidates.append(Candidate(sentence, doc, p_index, s_index, content_terms(sentence)))
+    return candidates
+
+
+def _trust(doc: Document, config: Config) -> float:
+    domain = doc.domain
+    for known, bonus in config.trusted_domains.items():
+        if domain == known or domain.endswith("." + known):
+            return bonus
+    for suffix, bonus in config.trusted_suffixes.items():
+        if domain.endswith(suffix):
+            return bonus
+    return 0.0
+
+
+def rank(question: ParsedQuestion, documents: list[Document], config: Config) -> list[Candidate]:
+    """Return candidates sorted best-first, with ``score`` and ``parts`` filled in."""
+    candidates = build_candidates(documents, config)
+    if not candidates:
+        return []
+
+    subject_terms = {t for t in content_terms(question.entity or question.subject)} - QUESTION_WORD_STEMS
+    if not subject_terms:
+        subject_terms = {t for t in content_terms(question.subject)} - QUESTION_WORD_STEMS
+    predicate_terms = set(content_terms(f"{question.predicate} {question.attribute}")) - QUESTION_WORD_STEMS
+    query: dict[str, float] = {}
+    for term in content_terms(question.text):
+        if term in QUESTION_WORD_STEMS:
+            continue
+        weight = 1.0
+        if term in subject_terms:
+            weight = 1.5
+        elif term in predicate_terms:
+            weight = 1.3
+        query[term] = max(query.get(term, 0.0), weight)
+    for word in set(question.text.lower().split()) | {question.predicate.lower()}:
+        for related in RELATED_TERMS.get(word.strip("?.,!"), ()):
+            term = stem(related)
+            query.setdefault(term, 0.8)
+            if word in (question.predicate.lower(), question.attribute.lower()):
+                predicate_terms.add(term)
+    weights = VALUE_WEIGHTS if question.answer_type in (
+        AnswerType.DATE, AnswerType.NUMBER, AnswerType.PERSON, AnswerType.PLACE) else WEIGHTS
+
+    bm25 = BM25([c.terms for c in candidates])
+    raw = bm25.scores(query)
+    top = max(raw) or 1.0
+
+    for c, bm in zip(candidates, raw):
+        terms = set(c.terms)
+        coverage = len(terms & subject_terms) / len(subject_terms) if subject_terms else 0.0
+        # Sentences in an article *about* the subject often say "It" instead of the name.
+        title_terms = set(content_terms(c.document.title))
+        if subject_terms and subject_terms <= title_terms:
+            coverage = max(coverage, 0.7)
+        predicate = 1.0 if predicate_terms and terms & predicate_terms else 0.0
+        position = 1.0 / (1.0 + 0.25 * c.paragraph_index + 0.1 * c.sentence_index)
+        parts = {
+            "bm25": bm / top,
+            "coverage": coverage,
+            "type": _type_score(c, question, subject_terms),
+            "predicate": predicate,
+            "position": position,
+        }
+        score = sum(weights[k] * v for k, v in parts.items())
+        parts["trust"] = _trust(c.document, config)
+        score += parts["trust"]
+        if c.text.endswith("?"):
+            score *= 0.3                      # a question is not an answer
+        if c.document.is_snippet:
+            score *= 0.85                     # snippets are often cut off
+        if not query or bm == 0:
+            score *= 0.5                      # shares no words with the question
+        c.parts = parts
+        c.score = score
+        c.value = extract_value(c.text, question.answer_type, subject_terms)
+
+    _add_agreement(candidates, question)
+    candidates.sort(key=lambda c: c.score, reverse=True)
+    return candidates
+
+
+def normalise_value(value: str) -> str:
+    return re.sub(r"[\s,]+", "", value.lower())
+
+
+def _add_agreement(candidates: list[Candidate], question: ParsedQuestion) -> None:
+    """Boost values (years, numbers, names) that several different sites agree on."""
+    if question.answer_type not in (AnswerType.DATE, AnswerType.NUMBER, AnswerType.PERSON, AnswerType.PLACE):
+        return
+    best = sorted(candidates, key=lambda c: c.score, reverse=True)[:25]
+    support: dict[str, set[str]] = {}
+    for c in best:
+        if c.value:
+            support.setdefault(normalise_value(c.value), set()).add(c.document.domain)
+    for c in best:
+        if c.value:
+            sites = len(support.get(normalise_value(c.value), ()))
+            bonus = min(0.15, 0.05 * (sites - 1))
+            c.parts["agreement"] = bonus
+            c.score += bonus

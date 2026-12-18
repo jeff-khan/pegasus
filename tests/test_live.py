@@ -1,0 +1,37 @@
+"""Real-internet checks. Skipped unless you run: pytest -m live --live"""
+
+import pytest
+
+from pegasus.answer.composer import ResponseKind
+from pegasus.config import Config
+from pegasus.engine import Pegasus
+from pegasus.search.web import WebSearchProvider
+from pegasus.search.wikipedia import LookupKind, WikipediaProvider
+
+pytestmark = pytest.mark.live
+
+
+def test_live_wikipedia_lookup():
+    lookup = WikipediaProvider(Config()).lookup("Eiffel Tower")
+    assert lookup.kind == LookupKind.ARTICLE
+    assert "Paris" in " ".join(lookup.document.paragraphs[:3])
+
+
+def test_live_wikipedia_disambiguation():
+    assert WikipediaProvider(Config()).lookup("Mercury").kind == LookupKind.DISAMBIGUATION
+
+
+def test_live_web_search():
+    results = WebSearchProvider(Config()).search("Eiffel Tower height", 5)
+    assert results and all(r.url.startswith("http") for r in results)
+
+
+@pytest.mark.parametrize("question,expected", [
+    ("When was the Eiffel Tower built?", "1889"),
+    ("What is the capital of Australia?", "Canberra"),
+    ("Who wrote Pride and Prejudice?", "Austen"),
+])
+def test_live_answers(question, expected):
+    response = Pegasus().handle(question)
+    assert response.kind == ResponseKind.ANSWER, response.text
+    assert expected in response.text

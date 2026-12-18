@@ -1,0 +1,91 @@
+from pegasus.answer.composer import ResponseKind, compose_answer, find_conflict
+from pegasus.config import Config
+from pegasus.nlp.question import parse_question
+from pegasus.personality.persona import Persona
+from pegasus.ranking.bm25 import BM25
+from pegasus.ranking.scorer import build_candidates, extract_value, rank
+from pegasus.nlp.question import AnswerType
+from pegasus.search.base import Document
+
+import random
+
+
+def doc(url, title, *paragraphs, snippet=False):
+    return Document(url=url, title=title, paragraphs=list(paragraphs), provider="web", is_snippet=snippet)
+
+
+def test_bm25_prefers_rare_matching_terms():
+    bm = BM25([["eiffel", "tower", "paris"], ["tower", "london"], ["cat", "dog"]])
+    scores = bm.scores({"eiffel": 1.0, "tower": 1.0})
+    assert scores[0] > scores[1] > scores[2] == 0
+
+
+def test_build_candidates_filters_junk_short_and_duplicates():
+    d = doc("https://a.com", "A", "Short one. Click here to subscribe to our newsletter today! "
+            "This sentence is long enough to be kept as a candidate.",
+            "This sentence is long enough to be kept as a candidate.")
+    texts = [c.text for c in build_candidates([d], Config())]
+    assert texts == ["This sentence is long enough to be kept as a candidate."]
+
+
+def test_rank_picks_sentence_with_the_date_for_when_questions():
+    q = parse_question("When was the Golden Gate Bridge opened?")
+    d = doc("https://bridge.example.org", "Golden Gate Bridge",
+            "The Golden Gate Bridge is a suspension bridge spanning the Golden Gate strait.",
+            "The Golden Gate Bridge opened to traffic on May 27, 1937, after four years of construction.",
+            "The bridge is painted in a colour called International Orange.")
+    ranked = rank(q, [d], Config())
+    assert "1937" in ranked[0].text
+    assert ranked[0].value == "1937"
+
+
+def test_rank_uses_related_terms():
+    q = parse_question("How many moons does Mars have?")
+    d = doc("https://space.example.org", "Mars",
+            "Mars is the fourth planet from the Sun and is often called the Red Planet.",
+            "Mars has two natural satellites, Phobos and Deimos.")
+    assert rank(q, [d], Config())[0].text.startswith("Mars has two natural satellites")
+
+
+def test_agreement_between_sites_boosts_a_value():
+    q = parse_question("When did the Titanic sink?")
+    docs = [doc("https://a.com", "Titanic", "The Titanic sank in the North Atlantic in 1912 after hitting an iceberg."),
+            doc("https://b.org", "Titanic facts", "RMS Titanic sank on 15 April 1912 on her maiden voyage."),
+            doc("https://c.net", "Ship myths", "Some claim the Titanic sank in 1915, which is not correct at all.")]
+    ranked = rank(q, docs, Config())
+    assert ranked[0].value == "1912"
+    assert ranked[0].parts.get("agreement", 0) > 0
+
+
+def test_extract_value_skips_subject_name():
+    assert extract_value("Tesla was founded by Martin Eberhard in 2003.", AnswerType.PERSON, {"tesla"}) == \
+        "Martin Eberhard"
+    assert extract_value("The population is 68.4 million people.", AnswerType.NUMBER, set()) == "68.4 million"
+
+
+def test_compose_says_unknown_below_threshold():
+    q = parse_question("Who won the 2087 chess championship?")
+    d = doc("https://a.com", "Cooking", "Bread is made from flour, water, yeast and a little salt.")
+    response = compose_answer(q, rank(q, [d], Config()), Config(), Persona(random.Random(0)))
+    assert response.kind == ResponseKind.UNKNOWN
+    assert "flour" not in response.text            # never presents an unrelated sentence as an answer
+
+
+def test_compose_numbers_sources_and_reports_conflicts():
+    q = parse_question("When was the Brooklyn Bridge completed?")
+    docs = [doc("https://one.org", "Brooklyn Bridge", "The Brooklyn Bridge was completed in 1883 in New York City."),
+            doc("https://two.com", "Bridge facts", "The Brooklyn Bridge was completed in 1884 according to this page.")]
+    ranked = rank(q, docs, Config())
+    response = compose_answer(q, ranked, Config(), Persona(random.Random(0)))
+    assert response.kind == ResponseKind.ANSWER
+    assert [s.number for s in response.sources] == [1, 2]
+    assert "don't fully agree" in response.text
+    assert find_conflict(q, ranked, ranked[:1])
+
+
+def test_no_conflict_when_one_sentence_mentions_both_values():
+    q = parse_question("When was the Eiffel Tower built?")
+    docs = [doc("https://one.org", "Eiffel Tower", "The Eiffel Tower was built from 1887 to 1889 in Paris."),
+            doc("https://two.com", "Fair", "The Eiffel Tower was built for the World's Fair of 1889 in Paris.")]
+    ranked = rank(q, docs, Config())
+    assert find_conflict(q, ranked, ranked[:1]) == []
