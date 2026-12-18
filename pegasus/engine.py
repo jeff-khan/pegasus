@@ -28,6 +28,7 @@ from pegasus.errors import NetworkError, RateLimitError, SearchError
 from pegasus.nlp.intent import Intent, detect_intent
 from pegasus.nlp.question import AnswerType, ParsedQuestion, QType, parse_question, strip_determiners
 from pegasus.nlp.text import capitalize_first, content_terms, normalize, tokenize
+from pegasus.personality import smalltalk
 from pegasus.personality.persona import Persona
 from pegasus.ranking.scorer import rank
 from pegasus.search.manager import Evidence, SearchManager
@@ -37,6 +38,11 @@ _NAME_TELL = re.compile(r"^(?:my name is|my name's|call me|i am called|i'm calle
 _NAME_ASK = re.compile(r"^(?:what(?:'s| is) my name|who am i|do you (?:know|remember) my name)\W*$", re.IGNORECASE)
 _PLACE_ATTRIBUTES = {"capital", "population", "area", "gdp", "president", "prime minister", "mayor",
                      "currency", "language", "flag", "king", "queen"}
+# Words that make a short message conversational rather than a topic to look up.
+_CONVERSATIONAL = {"yet", "maybe", "later", "now", "sure", "really", "whatever", "nothing", "something",
+                   "anything", "idk", "hmm", "lol", "cool", "okay", "ok", "yeah", "yes", "no", "not", "never",
+                   "always", "still", "already", "again", "too", "well", "right", "fine", "good", "bad",
+                   "thing", "stuff", "bro", "dude", "please", "pls", "hey", "hi", "hello", "wow", "nice"}
 _VERBISH = re.compile(r"\b(?:is|are|was|were|am|be|been|have|has|had|do|does|did|i|you|we|my|your|"
                       r"think|feel|like|love|hate|want|need)\b", re.IGNORECASE)
 
@@ -98,11 +104,22 @@ class Pegasus:
         if _NAME_ASK.match(text):
             return Response(say("name_recall", user=user) if user else say("name_unknown"))
 
+        # Talk about PEGASUS or about the user, and "just chat" requests.
+        chat = smalltalk.reply(text, self.session, self.persona)
+        if chat is not None:
+            if chat.chat_mode is not None:
+                self.session.chat_mode = chat.chat_mode
+            return Response(chat.text)
+
         if intent == Intent.STATEMENT:
-            # A short phrase with no verb, like "black holes", is treated as a topic request.
-            if len(tokenize(text)) <= 5 and not _VERBISH.search(text):
+            # A short phrase with no verb, like "black holes", is treated as a topic request,
+            # unless we are just chatting or it is made of conversational words ("not yet").
+            words = tokenize(text)
+            topical = [w for w in words if w not in _CONVERSATIONAL]
+            if (not self.session.chat_mode and len(words) <= 5 and topical
+                    and content_terms(" ".join(topical)) and not _VERBISH.search(text)):
                 return self._answer_question(text)
-            return Response(say("statement"))
+            return Response(say("chat_statement" if self.session.chat_mode else "statement"))
         return self._answer_question(text)
 
     # ------------------------------------------------------------------

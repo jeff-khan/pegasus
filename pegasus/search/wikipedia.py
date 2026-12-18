@@ -139,6 +139,10 @@ class WikipediaProvider(SearchProvider):
         if doc is None:
             return WikiLookup(LookupKind.NOT_FOUND)
         if is_disambiguation:
+            # Only ask "which one?" when the disambiguation page is really about this topic.
+            page_topic = doc.title.lower().replace(" (disambiguation)", "")
+            if page_topic != topic.lower().strip():
+                return WikiLookup(LookupKind.NOT_FOUND)
             options = [h.title for h in hits
                        if h.title.lower() != doc.title.lower() and "(disambiguation)" not in h.title.lower()]
             return WikiLookup(LookupKind.DISAMBIGUATION, document=doc, options=options[:5])

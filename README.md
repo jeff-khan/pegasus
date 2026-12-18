@@ -45,7 +45,9 @@ You: What about Big Ben?
 * Asks which one you mean when a word has several meanings (for example "Mercury").
 * Says plainly when it can't find a reliable answer, rather than guessing.
 * Points out when sources disagree on a date or number.
-* Handles greetings, thanks, small talk, jokes, and remembers your name for the session.
+* Handles greetings, thanks, jokes, and questions about itself ("what's your purpose?"), reacts
+  to what you tell it about yourself, and remembers your name for the session.
+* Say "I just want to talk" and it stops searching until you say "you can search now".
 * Copes with no internet, slow sites and search engines that refuse requests.
 
 ## Requirements
@@ -166,7 +168,7 @@ pegasus/
   search/               Wikipedia, web search, page fetching and text extraction
   ranking/              BM25 and sentence scoring
   answer/               building replies with sources
-  personality/          PEGASUS's tone and phrasing
+  personality/          PEGASUS's tone, phrasing and small talk
 tests/                  automated tests and offline fixtures
 docs/                   detailed technical documentation for learning the code
 ```

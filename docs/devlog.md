@@ -43,3 +43,21 @@
 * Diagnose on Jim's PC: Wikipedia OK; Yahoo returned 5 results; DuckDuckGo, Brave and Mojeek
   returned nothing within a second (most likely they answer automated requests with a block
   page). Yahoo is now first in `ddgs_backends` so the per-engine retry reaches it first.
+
+## 2026-12-18: fixes from Jim's first live conversation
+
+Problems seen: questions about PEGASUS got generic deflections or searches; "not yet" produced a
+"which one do you mean?" list of songs; "I want to talk to you first" was ignored; "how do you feel
+being born" returned a sentence about the song "Make You Feel My Love".
+
+* New `personality/smalltalk.py`: questions about PEGASUS, statements about the user, short
+  replies, and chat mode (see algorithms.md 5b). "who made you" now answers "You did, Jim!" once
+  Jim has said he is the creator.
+* `engine.py`: small talk is checked before searching; bare-topic lookups skip conversational
+  words and are paused in chat mode.
+* `ranking/scorer.py`: relevance gate and predicate check; `config.py`: `min_answer_score` 0.5.
+* `search/wikipedia.py`: only ask "which one?" when the disambiguation page's title is the topic.
+* `nlp/intent.py`: creator questions moved from the fixed "about me" reply to small talk.
+* Tests: new `tests/test_smalltalk.py` replays Jim's conversation; 154 offline tests pass.
+* Not yet explained: Yahoo returned results in `--diagnose` but none for "how do you feel being
+  born" in the chat. That question no longer reaches search; watch for it on other questions.

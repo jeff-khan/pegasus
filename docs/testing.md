@@ -17,6 +17,8 @@ pytest -m live --live     # real-internet checks (Wikipedia, web search, three r
   chats: pronoun follow-ups, "what about X?", possessives, "he" after a "who" question,
   ambiguity clarification by words and by number, honest unknowns, offline behaviour, fall-back
   when web search breaks, greetings combined with questions, session name memory.
+* **Small-talk tests** (`tests/test_smalltalk.py`) replay Jim's first live conversation and check
+  questions about PEGASUS, statements about the user, short replies and chat mode.
 * **Interface tests** (`tests/test_cli.py`) run the real terminal loop with scripted input and
   check every `/command`.
 * **Fakes instead of the internet** (`tests/fakes.py`): `FakeWikipedia` reuses the real lookup
@@ -31,6 +33,8 @@ pytest -m live --live     # real-internet checks (Wikipedia, web search, three r
 | 2026-12-18 | Linux, Python 3.13.18 (development workspace) | **117 passed** | 6 skipped: not runnable, see below |
 | 2026-12-18 | Jim's PC: Windows, Python 3.13.14 | not run | **5 passed, 1 failed**: Wikipedia lookup, disambiguation and all three real questions passed; `test_live_web_search` got no web results |
 | 2026-12-18 | Linux, Python 3.13.18 (after web-search fixes) | **122 passed** | not runnable here |
+| 2026-12-18 | Jim's PC, `--diagnose` | | Wikipedia OK; Yahoo OK; DuckDuckGo, Brave, Mojeek empty |
+| 2026-12-18 | Linux, Python 3.13.18 (after small-talk fixes) | **154 passed** | not runnable here |
 
 **Live status.** The first live run on Jim's Windows PC showed Wikipedia and the full question
 pipeline working, but general web search returned nothing (ddgs also warned that its Bing engine

@@ -62,3 +62,16 @@ exit. Nothing is written to disk.
 ### D12. Plain `input()` for the terminal
 *Why:* works the same on Windows, macOS and Linux with no extra packages. Colours use ANSI codes,
 enabled on Windows through the console API, and can be turned off with `--no-color`.
+
+### D13. Rule-based small talk before search (added after the first live chat)
+*Why:* in Jim's first live session, chat about PEGASUS itself ("what's your purpose?",
+"how do you feel being born?") was sent to search and produced nonsense, and "not yet" triggered
+a list of song titles. Small talk is now recognised first, with honest answers (PEGASUS says it is
+a program without feelings rather than pretending), and a chat mode lets the user talk without
+triggering searches.
+
+### D14. Stricter "is this on topic?" checks and a higher answer threshold
+*Why:* an off-topic sentence was shown as an answer because it shared one word with the question.
+The relevance gate and predicate check (algorithms.md section 9) and raising `min_answer_score`
+from 0.35 to 0.5 make PEGASUS say "I don't know" in those cases. In the offline tests correct
+answers score 0.85 to 1.2, and the off-topic case 0.46.

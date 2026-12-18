@@ -21,6 +21,7 @@ The weights are hand-tuned and documented here so they can be changed.
 
 from __future__ import annotations
 
+import math
 import re
 from dataclasses import dataclass, field
 
@@ -51,6 +52,12 @@ RELATED_TERMS: dict[str, tuple[str, ...]] = {
 QUESTION_WORD_STEMS = {stem(w) for w in (
     "who", "what", "when", "where", "why", "how", "which", "whose", "whom", "many", "much",
     "old", "tell", "about", "explain", "describe", "define", "definition", "meaning", "mean",
+)}
+
+# Verbs too general to show whether a sentence is on topic ("how does X *work*").
+GENERIC_STEMS = {stem(w) for w in (
+    "work", "works", "happen", "mean", "called", "use", "used", "make", "do", "get", "go", "come",
+    "have", "take", "look", "thing", "things", "really", "exactly",
 )}
 
 MONTHS = ("january|february|march|april|may|june|july|august|september|october|november|"
@@ -227,6 +234,12 @@ def rank(question: ParsedQuestion, documents: list[Document], config: Config) ->
             query.setdefault(term, 0.8)
             if word in (question.predicate.lower(), question.attribute.lower()):
                 predicate_terms.add(term)
+    related_stems: dict[str, set[str]] = {}
+    for word, others in RELATED_TERMS.items():
+        related_stems.setdefault(stem(word), set()).update(stem(o) for o in others)
+    key_terms = [t for t in dict.fromkeys(content_terms(question.text))
+                 if t not in QUESTION_WORD_STEMS and t not in GENERIC_STEMS]
+    required = max(1, math.ceil(0.6 * len(key_terms))) if key_terms else 0
     weights = VALUE_WEIGHTS if question.answer_type in (
         AnswerType.DATE, AnswerType.NUMBER, AnswerType.PERSON, AnswerType.PLACE) else WEIGHTS
 
@@ -255,10 +268,20 @@ def rank(question: ParsedQuestion, documents: list[Document], config: Config) ->
         score += parts["trust"]
         if c.text.endswith("?"):
             score *= 0.3                      # a question is not an answer
+        if predicate_terms and not predicate and question.answer_type in (AnswerType.DATE, AnswerType.NUMBER):
+            score *= 0.6                      # "how far": a sentence with no distance word is off target
         if c.document.is_snippet:
             score *= 0.85                     # snippets are often cut off
         if not query or bm == 0:
             score *= 0.5                      # shares no words with the question
+        # Relevance gate: most of the question's key words (or related words) must appear in
+        # the sentence or its page title. Stops on-trend but off-topic sentences winning.
+        if key_terms:
+            available = terms | title_terms
+            matched = sum(1 for t in key_terms if t in available or related_stems.get(t, set()) & available)
+            parts["relevance"] = matched / len(key_terms)
+            if matched < required:
+                score *= 0.35
         c.parts = parts
         c.score = score
         c.value = extract_value(c.text, question.answer_type, subject_terms)

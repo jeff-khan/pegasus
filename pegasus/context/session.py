@@ -130,6 +130,7 @@ class Session:
         self.last_question: ParsedQuestion | None = None
         self.pending: Clarification | None = None
         self.memory = SessionMemory()          # facts the user told us (session only)
+        self.chat_mode = False                 # True: just chatting, don't look up bare topics
         self.turn_count = 0
 
     # -- mentions ------------------------------------------------------------

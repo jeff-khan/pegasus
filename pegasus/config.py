@@ -39,7 +39,7 @@ class Config:
     retries: int = 1
 
     # --- Ranking and answers ----------------------------------------------
-    min_answer_score: float = 0.35   # below this PEGASUS says it doesn't know
+    min_answer_score: float = 0.5    # below this PEGASUS says it doesn't know
     max_answer_sentences: int = 3
     min_sentence_chars: int = 25
     max_sentence_chars: int = 450

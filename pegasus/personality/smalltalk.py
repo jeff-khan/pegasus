@@ -1,0 +1,172 @@
+"""Conversation that is about PEGASUS or about the user, not about the world.
+
+Not every message is a request to search. People ask the bot about itself
+("what's your purpose?", "how do you feel?"), tell it about themselves
+("I'm your creator", "I'm tired"), or reply briefly ("not yet", "hmm").
+Searching the web for those gives silly results, so this module answers
+them with rules, in the style of classic pattern-matching chatbots such as
+ELIZA (1966): match a pattern, then fill a reply template.
+
+``reply(text, session, persona)`` returns a :class:`SmallTalk` (the reply
+text and any change of mode) or ``None`` when the message is not small talk.
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from pegasus.context.session import Session
+    from pegasus.personality.persona import Persona
+
+
+@dataclass
+class SmallTalk:
+    text: str
+    chat_mode: bool | None = None     # True = stop searching, False = searching allowed again
+
+
+# Informal spellings -> standard forms, so one pattern covers both.
+_INFORMAL = [
+    (r"\bim\b", "i'm"), (r"\bwhats\b", "what's"), (r"\bdont\b", "don't"), (r"\bcant\b", "can't"),
+    (r"\bwont\b", "won't"), (r"\bur\b", "your"), (r"\bu\b", "you"), (r"\bwanna\b", "want to"),
+    (r"\bgonna\b", "going to"), (r"\bya\b", "you"), (r"\bthats\b", "that's"), (r"\bdidnt\b", "didn't"),
+    (r"\bive\b", "i've"), (r"\byoure\b", "you're"), (r"\bpls\b", "please"),
+]
+
+
+def standardise(text: str) -> str:
+    """Lower-case, fix informal spellings and drop "bro", "pegasus", trailing punctuation."""
+    t = text.lower().strip()
+    for pattern, replacement in _INFORMAL:
+        t = re.sub(pattern, replacement, t)
+    t = re.sub(r"\b(?:bro|dude|man|mate|pegasus)\b,?", " ", t)
+    t = re.sub(r"\s+", " ", t).strip(" ,.!?")
+    return t
+
+
+def _rx(pattern: str) -> re.Pattern[str]:
+    return re.compile(pattern)
+
+
+# Requests to just talk (stop searching) and to start searching again.
+CHAT_ON = _rx(
+    r"(?:want|would like|like) to (?:just )?(?:talk|chat)|let's (?:just )?(?:talk|chat)|"
+    r"just (?:talk|chat)|don't (?:want you to )?(?:search|look (?:anything|something|it) up|find)|"
+    r"(?:no|stop|without) search|not (?:to )?search|talk to you first|chat with you|have a chat|"
+    r"don't want you to find"
+)
+CHAT_OFF = _rx(
+    r"^(?:ok(?:ay)?,? )?(?:you can|go ahead and|please|now) (?:search|look (?:things |it |something )?up)|"
+    r"^(?:start|resume) search|^search mode"
+)
+
+# Questions about PEGASUS itself: (pattern, template key)
+SELF_RULES: list[tuple[re.Pattern[str], str]] = [
+    (_rx(r"what(?:'s| is) your (?:purpose|goal|job|mission|function|aim|point)|"
+         r"why (?:were|was) you (?:made|created|built)|what (?:are|were) you (?:made|built|created|for)|"
+         r"what do you do\b|what's the point of you"), "self_purpose"),
+    (_rx(r"(?:being|been|get|getting) (?:born|made|created)|when were you (?:born|made|created|built)|"
+         r"how old are you|your (?:birthday|age)\b|when is your birthday"), "self_born"),
+    (_rx(r"how do you feel|do you (?:have|feel) (?:any )?(?:feelings|emotions)|can you feel|"
+         r"are you (?:happy|sad|lonely|bored|tired|angry|scared|ok|okay|alright|alive|conscious|sentient|"
+         r"real|self.aware)|do you (?:get|ever get) (?:sad|lonely|bored|tired|angry)"), "self_feelings"),
+    (_rx(r"who (?:made|created|built|programmed|designed|wrote|coded) you|who is your "
+         r"(?:creator|maker|developer|father|owner)|who are your (?:creators|makers|parents)"), "self_creator"),
+    (_rx(r"are you (?:an? )?(?:ai|robot|bot|machine|program|computer|chatgpt|human|person|llm)|"
+         r"are you smart|how do you work|how are you (?:made|built)|do you use ai"), "self_nature"),
+    (_rx(r"where (?:are you|do you live|are you from|do you come from)"), "self_where"),
+    (_rx(r"do you (?:sleep|eat|dream|breathe|get tired)"), "self_body"),
+    (_rx(r"(?:can|will) you (?:remember|learn)|do you (?:remember|learn)|will you remember"), "self_memory"),
+    (_rx(r"do you like me|are we friends|do you love me|will you be my friend"), "self_friend"),
+]
+FAVORITE = _rx(r"what(?:'s| is| are) your fav(?:ou?rite)? (?P<x>[a-z ]+)")
+LIKES = _rx(r"^do you (?:like|love|enjoy|hate|prefer) (?P<x>.+)$")
+OPINION = _rx(r"^what do you think (?:about|of) (?P<x>.+)$|^what's your (?:opinion|view) (?:on|of|about) (?P<y>.+)$")
+# A question to "you" that is really a request for information: leave those to search.
+INFO_REQUEST = _rx(r"^(?:can|could|would|will) you (?:please )?(?:tell|explain|find|search|look|show|give|define|"
+                   r"describe|help)|^do you know\b|^have you heard (?:of|about)|^what do you know about")
+GENERIC_SELF = _rx(r"\byou(?:rself|r)?\b")
+
+# Things the user says about themselves.
+CREATOR = _rx(r"^i(?:'m| am) (?:your|the one who) (?:creator|maker|developer|programmer|builder|dad|father|"
+              r"mom|mother|parent|owner|made you|built you|created you)|^i (?:made|created|built|programmed|coded) you")
+FEELING = _rx(r"^i(?:'m| am| feel| feel so| am feeling|'m feeling) (?:so |really |very |a bit |kind of |quite )?"
+              r"(?P<f>happy|great|good|fine|ok|okay|excited|glad|awesome|sad|tired|bored|stressed|angry|"
+              r"upset|lonely|sick|worried|nervous|down|exhausted|confused)\b")
+I_AM = _rx(r"^i(?:'m| am) (?:a |an )(?P<x>[a-z][a-z \-]{1,40})$")
+I_DO = _rx(r"^i (?P<v>study|work as|work at|work in|live in|come from) (?P<x>[a-z][a-z \-&]{1,50})$")
+I_FROM = _rx(r"^i(?:'m| am) from (?P<x>[a-z][a-z \-]{1,40})$")
+I_LIKE = _rx(r"^i (?:really )?(?P<v>like|love|enjoy|hate|dislike) (?P<x>[a-z][a-z \-]{1,50})$")
+ACK = _rx(r"^(?:not yet|not now|maybe(?: later)?|later|nothing|nothing really|never ?mind|nvm|idk|"
+          r"i don't know|i'm not sure|not sure|hmm+|h+m+|lol|haha+|ha|cool|ok cool|nice|alright|all right|"
+          r"fine|i see|interesting|wow|oh|ah|really|whatever|same|me too|true|fair enough|got it)$")
+POSITIVE = {"happy", "great", "good", "fine", "ok", "okay", "excited", "glad", "awesome"}
+
+
+def reply(text: str, session: "Session", persona: "Persona") -> SmallTalk | None:
+    """Return a small-talk reply, or None if ``text`` should be handled as a question/topic."""
+    t = standardise(text)
+    if not t:
+        return None
+    name = session.memory.recall("name", "")
+    say = persona.say
+
+    if CHAT_OFF.search(t):
+        return SmallTalk(say("chat_off"), chat_mode=False)
+    if CHAT_ON.search(t):
+        return SmallTalk(say("chat_on", name=name), chat_mode=True)
+
+    # --- about the user --------------------------------------------------
+    if CREATOR.search(t):
+        session.memory.remember("creator", name or "you")
+        return SmallTalk(say("user_creator", name=name))
+    m = FEELING.search(t)
+    if m:
+        key = "user_feel_good" if m.group("f") in POSITIVE else "user_feel_bad"
+        return SmallTalk(say(key, feeling=m.group("f"), name=name))
+    m = I_DO.match(t)
+    if m:
+        session.memory.remember(m.group("v"), m.group("x"))
+        return SmallTalk(say("user_fact", fact=f"you {m.group('v')} {m.group('x')}"))
+    m = I_FROM.match(t)
+    if m:
+        session.memory.remember("from", m.group("x"))
+        return SmallTalk(say("user_fact", fact=f"you're from {m.group('x').title()}"))
+    m = I_LIKE.match(t)
+    if m:
+        key = "user_dislikes" if m.group("v") in ("hate", "dislike") else "user_likes"
+        return SmallTalk(say(key, x=m.group("x")))
+    m = I_AM.match(t)
+    if m:
+        session.memory.remember("is_a", m.group("x"))
+        return SmallTalk(say("user_is", x=m.group("x")))
+    if ACK.match(t):
+        return SmallTalk(say("ack"))
+
+    # --- about PEGASUS -----------------------------------------------------
+    if INFO_REQUEST.search(t):
+        return None
+    for pattern, key in SELF_RULES:
+        if pattern.search(t):
+            if key == "self_creator":
+                creator = session.memory.recall("creator", "")
+                if creator:
+                    return SmallTalk(say("self_creator_user", name=name))
+            return SmallTalk(say(key, name=name))
+    m = FAVORITE.search(t)
+    if m:
+        return SmallTalk(say("self_favorite", x=m.group("x").strip()))
+    m = LIKES.match(t)
+    if m:
+        return SmallTalk(say("self_likes", x=m.group("x").strip()))
+    m = OPINION.match(t)
+    if m:
+        return SmallTalk(say("self_opinion", x=(m.group("x") or m.group("y")).strip()))
+    # Any other question addressed to "you" ("do you ever wonder...?").
+    if GENERIC_SELF.search(t) and re.match(r"^(?:do|did|are|were|can|could|would|will|have|how|what|why|"
+                                           r"when|where|who|is)\b", t):
+        return SmallTalk(say("self_generic", name=name))
+    return None

@@ -112,6 +112,15 @@ and non-fatal errors.
 `ResponseKind`, `Source`, `compose_answer`, `select_sentences`, `find_conflict`,
 `compose_clarification`.
 
+## `pegasus/personality/smalltalk.py`
+Conversation that is not a search. `reply(text, session, persona)` returns a `SmallTalk` (reply text,
+and an optional chat-mode change) or `None`. `standardise` fixes informal spelling ("im", "whats",
+"ur", "wanna") and drops "bro"/"pegasus". Pattern groups: `CHAT_ON` / `CHAT_OFF` (stop / resume
+searching), `SELF_RULES` (purpose, age/"being born", feelings, creator, nature, where, body, memory,
+friendship), `FAVORITE`, `LIKES`, `OPINION`, a generic "question about you" fallback, and the user's
+own statements (`CREATOR`, `FEELING`, `I_DO`, `I_FROM`, `I_LIKE`, `I_AM`, short replies in `ACK`).
+`INFO_REQUEST` lets "can you tell me...", "do you know..." through to search.
+
 ## `pegasus/personality/persona.py`
 `TEMPLATES` (all of PEGASUS's phrasings by situation), `JOKES`, `time_of_day`, and `Persona.say(key,
 **values)`, which picks a phrasing at random but never the same one twice in a row.

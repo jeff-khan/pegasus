@@ -64,8 +64,7 @@ _RULES: list[tuple[Intent, re.Pattern[str]]] = [
     (Intent.HOW_ARE_YOU, _rx(r"^(?:how are you|how're you|how are u|how do you do|"
                              r"how(?:'s| is) it going|what'?s up|how have you been|"
                              r"how are things)(?: doing| today)?\W*$")),
-    (Intent.ABOUT_BOT, _rx(r"^(?:who are you|what are you|what(?:'s| is) your name|"
-                           r"who made you|who created you|who built you|introduce yourself|"
+    (Intent.ABOUT_BOT, _rx(r"^(?:who are you|what are you|what(?:'s| is) your name|introduce yourself|"
                            r"are you (?:a )?(?:bot|robot|ai|human|real)|tell me about yourself)\W*$")),
     (Intent.CAPABILITIES, _rx(r"^(?:what can you do|help|what do you do|how do you work|"
                               r"how can you help(?: me)?|what are you able to do)\W*$")),

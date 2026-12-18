@@ -68,6 +68,27 @@ with "?", starts with a question word or auxiliary ("is", "does"...), or starts 
 ("tell me", "define", "explain") is a `QUESTION`; everything else is a `STATEMENT`. A short
 statement with no verb ("black holes") is treated as a topic lookup by the engine.
 
+## 5b. Small talk and chat mode (`personality/smalltalk.py`)
+
+Messages are checked against small-talk patterns *before* they can become searches:
+
+1. Standardise informal writing: "im" → "i'm", "whats" → "what's", "ur" → "your",
+   "wanna" → "want to"; remove "bro", "dude", "pegasus".
+2. "Just chat" requests ("I want to talk to you first", "don't search") switch on **chat mode**;
+   "you can search now" switches it off. In chat mode a bare phrase is answered conversationally
+   instead of being looked up; real questions are still answered.
+3. Statements about the user ("I'm your creator", "I'm tired", "I study X", "I'm from X",
+   "I love X", "I'm a X") get a matching reply; facts are kept in session memory.
+4. Short conversational replies ("not yet", "maybe later", "hmm", "idk") are acknowledged.
+5. Questions *about PEGASUS* ("what's your purpose", "how do you feel being born",
+   "who made you", "do you like X", "what do you think of X") get honest answers from templates:
+   PEGASUS says it is a rule-based program without feelings. Any other question addressed to
+   "you" gets a general reply about itself. Requests such as "can you tell me..." or
+   "do you know..." are let through to search.
+
+This is the same idea as ELIZA (1966), one of the first chatbots: match a pattern, fill in a
+reply template.
+
 ## 6. Question parsing (`nlp/question.py`)
 
 Goal: from "When was the Eiffel Tower built?" get *type* WHEN, *expected answer* DATE,
@@ -165,13 +186,20 @@ Weighted sum (weights in `WEIGHTS` / `VALUE_WEIGHTS`; value questions weight *ty
 * **trust** bonus for reliable domains (wikipedia.org, britannica.com, .gov, .edu ...)
 * ×0.3 if the sentence is itself a question; ×0.85 if it is only a search snippet; ×0.5 if it
   shares no words with the question
+* **relevance gate**: the question's key words (without question words and vague verbs such as
+  "work" or "happen") must mostly appear, directly or as a related word, in the sentence or its
+  page title. At least 60% are required (rounded up, so both words of a two-word question).
+  Sentences that fail are multiplied by 0.35. This stops "How do you feel being born?" matching a
+  song called "Make You Feel My Love" just because it contains "feel".
+* for date and number questions with a predicate ("how **far**", "when was it **built**"), a
+  sentence without that word or a related one is multiplied by 0.6.
 * **agreement** bonus: for date/number/person/place questions, the key value of each strong
   sentence is extracted (`extract_value`), and values that appear on several different sites get
   +0.05 per extra site (max +0.15).
 
 ## 10. Composing the answer (`answer/composer.py`)
 
-1. If there are no candidates or the best score is below `Config.min_answer_score` (0.35), reply
+1. If there are no candidates or the best score is below `Config.min_answer_score` (0.5), reply
    "I couldn't find a reliable answer" and list up to two pages worth checking.
 2. Otherwise choose sentences (`select_sentences`):
    * always the best one;

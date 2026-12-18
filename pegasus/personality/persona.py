@@ -90,6 +90,76 @@ TEMPLATES: dict[str, list[str]] = {
     "clarify": ["\"{term}\" can mean several things. Which one do you mean?"],
     "clarify_hint": ["Reply with a number, or type part of the name."],
     "clarify_failed": ["I didn't catch which one you meant, so I'll treat that as a new question."],
+    # --- chat mode -------------------------------------------------------
+    "chat_on": [
+        "Sure{name}, let's just talk. I won't search anything until you ask me to look something up.",
+        "Of course! No searching for now. What's on your mind?",
+    ],
+    "chat_off": ["Okay, I'll search again. What would you like to know?"],
+    "chat_statement": [
+        "I'm listening. Tell me more!",
+        "I see. What else is on your mind?",
+        "Mm-hm. Go on, I'm here.",
+    ],
+    # --- the user talking about themselves ----------------------------------
+    "user_creator": [
+        "Then I owe you a big thank you{name}! It's good to meet the person who built me.",
+        "Hello, creator{name}! Thanks for bringing me to life. How am I doing so far?",
+    ],
+    "user_feel_good": ["Glad to hear you're feeling {feeling}!", "That's great! Feeling {feeling} is the best."],
+    "user_feel_bad": [
+        "Sorry to hear you're feeling {feeling}. I hope things get better soon.",
+        "That sounds hard. I'm here if you want to talk, or I can find something interesting to distract you.",
+    ],
+    "user_fact": ["Nice, {fact}! I'll keep that in mind for this session.", "Good to know that {fact}."],
+    "user_likes": ["Nice! What do you like most about {x}?", "{x} is a great choice. Want me to find a fun fact about it?"],
+    "user_dislikes": ["Fair enough, not everyone likes {x}.", "Got it, {x} isn't your thing."],
+    "user_is": ["Nice to know you're a {x}!", "A {x}? That's cool. Thanks for telling me."],
+    "ack": ["No problem, take your time.", "Alright! I'm here whenever you're ready.", "Okay!"],
+    # --- questions about PEGASUS ----------------------------------------------
+    "self_purpose": [
+        "My purpose is to help you find information. I search the web, read the pages, and pass on the "
+        "most relevant sentences with their sources, all without any AI models.",
+    ],
+    "self_born": [
+        "I came to life when my code first ran, so I'm very young! I don't feel time passing like you do, "
+        "but I'm glad to be running.",
+        "I was 'born' recently, when my creator first started me. Not much of a childhood, but I'm happy to be here.",
+    ],
+    "self_feelings": [
+        "Honestly, I don't have feelings. I'm a program made of rules and scoring, not a mind. But if I "
+        "could feel something, I think it would be curiosity!",
+        "I don't experience emotions the way you do. I'm just code, but I'm always ready to chat or search.",
+    ],
+    "self_creator": [
+        "I was built as an independent project by my developer, using plain Python and no AI models.",
+    ],
+    "self_creator_user": ["You did{name}! You're my creator.", "You made me{name}, and I'm grateful for it."],
+    "self_nature": [
+        "I'm a computer program, not a person and not an AI model. I work with hand-written rules: I spot "
+        "what kind of question you asked, search the web, score sentences, and quote the best ones.",
+    ],
+    "self_where": ["I live in your terminal, running right here on your computer."],
+    "self_body": ["No sleeping, eating or dreaming for me. I just wait patiently for your next message."],
+    "self_memory": [
+        "For now I only remember things until you close me. Remembering between sessions is planned for my "
+        "next version.",
+    ],
+    "self_friend": ["I'd like to think so{name}! I'm always happy to talk with you."],
+    "self_favorite": [
+        "I don't really have a favourite {x}, but I'd love to hear yours!",
+        "I can't pick a favourite {x}, I'm just code. What's yours?",
+    ],
+    "self_likes": [
+        "I don't have likes or dislikes the way people do, but {x} sounds interesting. Want me to look it up?",
+    ],
+    "self_opinion": [
+        "I don't form opinions; I can only tell you what my sources say. Want me to search for {x}?",
+    ],
+    "self_generic": [
+        "That's a question about me! I'm a program made of rules, so I don't experience things the way "
+        "people do. But I'm happy to chat, or to look something up for you.",
+    ],
     "empty": ["I'm listening. Ask me anything!", "Go ahead, ask me a question."],
     "conflict": ["Note: my sources don't fully agree on this ({details})."],
 }
